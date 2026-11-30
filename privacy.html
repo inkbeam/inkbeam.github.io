@@ -11,7 +11,7 @@
 <p>InkBeam stores the notes you create on your device. That includes handwriting, text, shapes, pictures and PDF pages you add, and the app's settings. If you choose a storage folder or backup folder, the app also saves copies of your notes there. We don't receive any of this information.</p>
 
 <h2>Monitor view (local network)</h2>
-<p>When you use the monitor feature, the app runs a small web server on your phone. A browser on a computer connected to the same Wi-Fi network or phone hotspot can open it to view your current note. This connection stays on your local network. Your notes are not sent through the internet or to us. Anyone on the same network who knows the address shown in the app can view the note while the app is open, so use networks you trust.</p>
+<p>When you use the monitor feature, the app runs a small web server on your phone. A browser on a computer connected to the same Wi-Fi network or phone hotspot can open it to view your current note. This connection stays on your local network. Your notes are not sent through the internet or to us. To view it, a browser also needs the 6-digit monitor code shown in the app (it's part of the address). Anyone on the same network who has the address and code can view the note while the app is open, so share them only with screens you trust.</p>
 
 <h2>Google Drive backup (optional)</h2>
 <p>If you turn on Google Drive backup, InkBeam asks for permission to use your Google Drive with the limited <code>drive.file</code> scope. With this permission the app can only see and change files it creates itself, in a "InkBeam" folder in your Drive. It can't see your other Drive files. Backups go directly from your phone to your Google account. They don't pass through any server of ours.</p>
@@ -35,6 +35,7 @@
 <li><b>Crash reports</b> (on by default): if the app crashes, a technical report is sent through Google Firebase Crashlytics. It contains the error, the app version, your Android version and phone model, and which part of the app was in use. It does not contain your notes, drawings, recordings, pictures or contact details.</li>
 <li><b>Anonymous usage statistics</b> (off by default): if you turn this on, Google Analytics for Firebase records which features are used (for example, which toolbar buttons are tapped and when a monitor connects) so we can improve InkBeam. It does not include your notes or other content.</li>
 </ul>
+<p>To tell reports apart, these Google services use a random ID created for this copy of the app (an app-instance or installation ID). It isn't your name, email, phone number or advertising ID. When usage statistics are on, Google Analytics also estimates an approximate location (such as country or city) from your device's IP address; InkBeam never asks for or uses your precise location. Crash reports are kept for 90 days and usage statistics for up to 2 months, then deleted automatically.</p>
 <p>InkBeam does not show ads, does not use the advertising ID, and does not sell or share this information. Google processes it on our behalf under its own <a href="https://firebase.google.com/support/privacy">Firebase privacy terms</a>. If you turn crash reports off, InkBeam can instead offer to email a crash report, which is only sent if you choose to send it.</p>
 
 <h2>Ads and tracking</h2>
@@ -44,7 +45,7 @@
 <p>InkBeam doesn't knowingly collect personal information from anyone, including children under 13.</p>
 
 <h2>Deleting your data</h2>
-<p>Delete notes in the app, or uninstall the app to remove its storage from your device. Copies in folders you chose or in Google Drive are yours to delete there.</p>
+<p>Delete notes in the app, or uninstall the app to remove its storage from your device. Turning off crash reports and usage statistics in Settings stops anything more from being sent, and what was already sent is deleted on the schedule above. You can also email us to ask about it. Copies in folders you chose or in Google Drive are yours to delete there.</p>
 
 <h2>Changes</h2>
 <p>If this policy changes, the new version will be posted on this page with a new effective date.</p>
