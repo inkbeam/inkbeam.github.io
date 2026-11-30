@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connect to InkBeam</title><link rel="stylesheet" href="style.css">
+<style>
+.box{background:#fff;border:1px solid #e3e5e8;border-radius:18px;padding:28px;text-align:center;margin-top:18px}
+#code{font:600 2.2rem ui-monospace,Consolas,monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase;width:100%;max-width:340px;padding:12px;border:2px solid #c9ced6;border-radius:12px}
+#code:focus{outline:none;border-color:#1a73e8}
+button{font:600 1.1rem system-ui,sans-serif;background:#1a73e8;color:#fff;border:0;border-radius:12px;padding:12px 34px;margin-top:16px;cursor:pointer}
+#msg,#qrmsg{min-height:1.6em;margin-top:12px}.err{color:#c5221f}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+#qr{display:flex;justify-content:center;margin:8px 0}#qr img,#qr svg{width:230px;height:230px;image-rendering:pixelated}
+</style></head><body>
+<nav><a href="index.html">Home</a><a href="privacy.html">Privacy Policy</a></nav>
+<h1>Connect to InkBeam</h1>
+<div class="grid">
+  <div class="box">
+    <h2 style="margin-top:0">Scan with your phone</h2>
+    <div id="qr" aria-label="QR code to scan with InkBeam"></div>
+    <p class="muted" id="qrhint">In InkBeam, tap <b>Connect a screen</b> (or open the <b>Monitor</b> panel) and tap <b>Scan</b>.<br>A phone camera works too.</p>
+    <div id="qrmsg"></div>
+  </div>
+  <div class="box">
+    <h2 style="margin-top:0">Or type the code</h2>
+    <p class="muted">Shown in InkBeam's Monitor panel. Works without internet.</p>
+    <form id="f" autocomplete="off">
+      <input id="code" placeholder="XXXX-XXXX" maxlength="20" spellcheck="false" autocapitalize="characters" inputmode="text" aria-label="Connect code">
+      <br><button type="submit">Connect</button>
+    </form>
+    <div id="msg"></div>
+  </div>
+</div>
+<p class="muted" style="margin-top:24px">This computer and the phone must be on the same Wi-Fi (or the computer connected to the phone's hotspot). Scanning passes your phone's local network address through a one-time session that's deleted as soon as this page reads it. Typing the code sends nothing anywhere.</p>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>
+// Keep in step with ConnectCode.kt in the app (same alphabet and bit layout).
+const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+function decode(raw) {
+  let s = raw.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
+  if (s.length < 8) return null;
+  let v = 0n;
+  for (const ch of s) { const i = A.indexOf(ch); if (i < 0) return null; v = (v << 5n) | BigInt(i); }
+  let left = BigInt(s.length * 5);
+  const take = n => { left -= BigInt(n); return Number((v >> left) & ((1n << BigInt(n)) - 1n)); };
+  const type = take(2), hasPort = take(1);
+  let ip;
+  if (type === 0) { const a = take(16); ip = [192, 168, a >> 8, a & 255]; }
+  else if (type === 1) { const a = take(24); ip = [10, a >> 16, (a >> 8) & 255, a & 255]; }
+  else if (type === 2) { const a = take(20); ip = [172, 16 + (a >> 16), (a >> 8) & 255, a & 255]; }
+  else { const a = take(32); ip = [a >>> 24, (a >> 16) & 255, (a >> 8) & 255, a & 255]; }
+  const port = hasPort ? take(16) : 8765;
+  if (left < 20n) return null;
+  const code = String(take(20)).padStart(6, "0");
+  if (+code > 999999) return null;
+  return "http://" + ip.join(".") + ":" + port + "/" + code;
+}
+const inp = document.getElementById("code"), msg = document.getElementById("msg");
+inp.addEventListener("input", () => {
+  const c = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
+  inp.value = c.match(/.{1,4}/g)?.join("-") ?? "";
+  msg.textContent = ""; msg.className = "";
+});
+function go(raw) {
+  const url = decode(raw);
+  if (!url) { msg.className = "err"; msg.textContent = "That code doesn't look right. Check it in the Monitor panel on your phone."; return; }
+  msg.innerHTML = 'Opening… If nothing happens, <a href="' + url + '">tap here</a>.';
+  try { localStorage.setItem("inkbeam-last", raw); } catch (e) {}
+  location.href = url;
+}
+document.getElementById("f").addEventListener("submit", e => { e.preventDefault(); go(inp.value); });
+const params = new URLSearchParams((location.hash || location.search).replace(/^[#?]/, ""));
+const pre = params.get("c");
+if (pre) { inp.value = pre; inp.dispatchEvent(new Event("input")); go(pre); }
+
+// ---- scan to connect: one-time session in Firebase Realtime Database (REST + live stream, no SDK)
+const DB = "https://inkbeam-c91fa-default-rtdb.firebaseio.com";
+const qrmsg = document.getElementById("qrmsg");
+if (params.get("s")) {
+  // opened on a phone by its camera without InkBeam installed (InkBeam normally opens this link itself)
+  document.querySelector(".grid").innerHTML = '<div class="box"><h2>Open this in InkBeam</h2><p class="muted">Get InkBeam on Google Play, then scan the code on your computer with InkBeam\'s Scan button.</p></div>';
+} else startSession();
+function startSession() {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const rnd = crypto.getRandomValues(new Uint8Array(24));
+  const sid = Array.from(rnd, b => abc[b % abc.length]).join("");
+  const link = "https://inkbeam.github.io/connect#s=" + sid;
+  try {
+    const q = qrcode(0, "M"); q.addData(link); q.make();
+    document.getElementById("qr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  } catch (e) { document.getElementById("qr").textContent = "QR code couldn't load. Use the code instead."; return; }
+  let es;
+  try { es = new EventSource(DB + "/s/" + sid + ".json"); } catch (e) { return; }
+  const onData = ev => {
+    let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+    const v = d && d.data, u = v && (v.u || (d.path === "/u" ? v : null));
+    if (typeof u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(u)) {
+      es.close();
+      fetch(DB + "/s/" + sid + ".json", { method: "DELETE" }).catch(() => {});
+      qrmsg.innerHTML = 'Connected! Opening… If nothing happens, <a href="' + u + '">click here</a>.';
+      location.href = u;
+    }
+  };
+  es.addEventListener("put", onData); es.addEventListener("patch", onData);
+  es.onerror = () => { qrmsg.className = "muted"; qrmsg.textContent = "Waiting for your phone… (no internet? type the code instead)"; };
+  // a fresh code every 10 minutes so an old screenshot of it can't be reused
+  setTimeout(() => { es.close(); startSession(); }, 10 * 60 * 1000);
+}
+</script>
+</body></html>
