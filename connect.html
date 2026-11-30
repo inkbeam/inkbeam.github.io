@@ -12,6 +12,11 @@ button{font:600 1.1rem system-ui,sans-serif;background:#1a73e8;color:#fff;border
 </style></head><body>
 <nav><a href="index.html">Home</a><a href="privacy.html">Privacy Policy</a></nav>
 <h1>Connect to InkBeam</h1>
+<div id="again" class="box" style="display:none;padding:18px">
+  <b>Used InkBeam on this computer before?</b> Open InkBeam on your phone, then
+  <a id="againlink" href="#"><button type="button" style="margin:0 0 0 8px;padding:8px 22px">Reconnect</button></a>
+  <p class="muted" style="margin:8px 0 0">If the phone is on a different Wi-Fi or hotspot now, scan or type the new code below instead.</p>
+</div>
 <div class="grid">
   <div class="box">
     <h2 style="margin-top:0">Scan with your phone</h2>
@@ -54,6 +59,14 @@ function decode(raw) {
   return "http://" + ip.join(".") + ":" + port + "/" + code;
 }
 const inp = document.getElementById("code"), msg = document.getElementById("msg");
+function remember(url) { try { localStorage.setItem("inkbeam-lastUrl", url); } catch (e) {} }
+try {
+  const last = localStorage.getItem("inkbeam-lastUrl");
+  if (last && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(last)) {
+    document.getElementById("againlink").href = last;
+    document.getElementById("again").style.display = "block";
+  }
+} catch (e) {}
 inp.addEventListener("input", () => {
   const c = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
   inp.value = c.match(/.{1,4}/g)?.join("-") ?? "";
@@ -63,7 +76,7 @@ function go(raw) {
   const url = decode(raw);
   if (!url) { msg.className = "err"; msg.textContent = "That code doesn't look right. Check it in the Monitor panel on your phone."; return; }
   msg.innerHTML = 'Opening… If nothing happens, <a href="' + url + '">tap here</a>.';
-  try { localStorage.setItem("inkbeam-last", raw); } catch (e) {}
+  remember(url);
   location.href = url;
 }
 document.getElementById("f").addEventListener("submit", e => { e.preventDefault(); go(inp.value); });
@@ -96,6 +109,7 @@ function startSession() {
       es.close();
       fetch(DB + "/s/" + sid + ".json", { method: "DELETE" }).catch(() => {});
       qrmsg.innerHTML = 'Connected! Opening… If nothing happens, <a href="' + u + '">click here</a>.';
+      remember(u);
       location.href = u;
     }
   };
