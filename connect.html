@@ -95,7 +95,7 @@ function startSession() {
   const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
   const rnd = crypto.getRandomValues(new Uint8Array(24));
   const sid = Array.from(rnd, b => abc[b % abc.length]).join("");
-  const link = "https://inkbeam.github.io/connect#s=" + sid;
+  const link = "https://inkbeam.app/connect#s=" + sid;
   try {
     const q = qrcode(0, "M"); q.addData(link); q.make();
     document.getElementById("qr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
