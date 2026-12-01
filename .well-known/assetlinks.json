@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.inkbeam.app",
+    "sha256_cert_fingerprints": [
+      "CC:5B:88:B6:1E:2D:80:92:E9:89:2E:AE:80:CA:62:BE:3F:77:15:13:76:C3:1A:B1:81:95:81:E7:F0:8A:3C:60"
+    ]
+  }
+}]
