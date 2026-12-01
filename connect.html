@@ -89,7 +89,15 @@ const DB = "https://inkbeam-c91fa-default-rtdb.firebaseio.com";
 const qrmsg = document.getElementById("qrmsg");
 if (params.get("s")) {
   // opened on a phone by its camera without InkBeam installed (InkBeam normally opens this link itself)
-  document.querySelector(".grid").innerHTML = '<div class="box"><h2>Open this in InkBeam</h2><p class="muted">Get InkBeam on Google Play, then scan the code on your computer with InkBeam\'s Scan button.</p></div>';
+  // a button tap can always hand the link to the app (Chrome "intent:" link), even before Android has verified inkbeam.app
+  const sid = encodeURIComponent(params.get("s"));
+  const play = "https://play.google.com/store/apps/details?id=com.inkbeam.app";
+  const intent = "intent://inkbeam.app/connect?s=" + sid + "#Intent;scheme=https;package=com.inkbeam.app;S.browser_fallback_url=" + encodeURIComponent(play) + ";end";
+  const android = /Android/i.test(navigator.userAgent);
+  document.querySelector(".grid").innerHTML = '<div class="box"><h2>Connect with InkBeam</h2>' +
+    (android ? '<a href="' + intent + '"><button type="button">Open in InkBeam</button></a><p class="muted" style="margin-top:14px">Don\'t have it yet? The button takes you to Google Play.</p>'
+             : '<p class="muted">Open this on your Android phone, or scan the code on your computer with InkBeam\'s Scan button.</p>') +
+    '</div>';
 } else startSession();
 function startSession() {
   const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
