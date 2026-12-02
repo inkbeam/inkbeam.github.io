@@ -1,38 +1,35 @@
-/* InkBeam site. Colours come from the app icon: night navy, beam blue, white ink. */
-/* Inter (SIL Open Font License), served from this site so text sits the same way on every device. */
-@font-face{font-family:"InkBeam Inter";src:url(fonts/inter-regular.woff) format("woff");font-weight:400;font-display:swap}
-@font-face{font-family:"InkBeam Inter";src:url(fonts/inter-semibold.woff) format("woff");font-weight:500 650;font-display:swap}
-@font-face{font-family:"InkBeam Inter";src:url(fonts/inter-bold.woff) format("woff");font-weight:651 900;font-display:swap}
+/* InkBeam site */
 :root{
-  --night:#0e1828; --night-2:#16233a; --beam:#2196f3; --beam-light:#6cb8f6; --beam-ink:#1668c4;
-  --paper:#f6f8fb; --rule:#dfe6f0; --ink:#14213a; --muted:#5a6678; --white:#fff;
-  --sans:"InkBeam Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"SF Pro Text",Roboto,sans-serif;
-  --display:"InkBeam Inter","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"SF Pro Display",Roboto,sans-serif;
+  --ink:#1b2330; --muted:#5b6573; --line:#e3e7ed; --bg:#fff; --soft:#f5f7fa;
+  --blue:#1a6fd1; --navy:#0e1828;
+  --sans:"Segoe UI",system-ui,-apple-system,"SF Pro Text",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{min-height:100vh;display:flex;flex-direction:column;margin:0;font:400 1.0625rem/1.65 var(--sans);color:var(--ink);background:var(--paper)}
-a{color:var(--beam-ink)}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--beam);outline-offset:3px;border-radius:6px}
+body{min-height:100vh;display:flex;flex-direction:column;margin:0;font:400 17px/1.6 var(--sans);color:var(--ink);background:var(--bg)}
+main{flex:1 0 auto;width:100%}
+a{color:var(--blue)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+img{max-width:100%;height:auto}
 .muted{color:var(--muted)}
 
-/* top bar (every page) */
-.bar{background:var(--night);color:var(--white)}
-.bar-in{max-width:1080px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:28px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;color:var(--white);text-decoration:none;font:700 1.2rem/1 var(--display);letter-spacing:-.01em}
-.brand svg{width:30px;height:30px}
-.bar nav{display:flex;gap:22px;margin-left:auto;font-size:.95rem}
-.bar nav a{color:#c3cfdf;text-decoration:none}
-.bar nav a:hover,.bar nav a[aria-current]{color:var(--white)}
+/* header */
+.bar{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar-in{max-width:980px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font-weight:700;font-size:18px}
+.brand img{width:28px;height:28px;border-radius:7px}
+.bar nav{display:flex;gap:20px;margin-left:auto;font-size:15px}
+.bar nav a{color:var(--muted);text-decoration:none}
+.bar nav a:hover{color:var(--ink);text-decoration:underline}
+.bar nav a[aria-current]{color:var(--ink)}
 
 /* text pages (privacy, terms, connect) */
-.page{max-width:760px;margin:0 auto;padding:48px 24px 72px}
-.page h1{font:700 clamp(2rem,4vw,2.6rem)/1.15 var(--display);letter-spacing:-.02em;margin:0 0 .3em}
-.page h2{font:650 1.25rem/1.3 var(--display);margin:2em 0 .4em}
+.page{max-width:720px;margin:0 auto;padding:40px 20px 64px}
+.page h1{font-size:32px;line-height:1.2;margin:0 0 8px}
+.page h2{font-size:20px;line-height:1.3;margin:32px 0 6px}
 
-/* footer (every page) */
-.foot{background:var(--night);color:#9fb0c7;font-size:.92rem}
-.foot-in{max-width:1080px;margin:0 auto;padding:36px 24px;display:flex;gap:24px;flex-wrap:wrap;align-items:center}
-.foot a{color:#c3cfdf}
-.foot nav{display:flex;gap:20px;margin-left:auto}
-main{flex:1 0 auto;width:100%}
+/* footer */
+.foot{border-top:1px solid var(--line);background:var(--soft);color:var(--muted);font-size:14px}
+.foot-in{max-width:980px;margin:0 auto;padding:24px 20px;display:flex;gap:8px 24px;flex-wrap:wrap}
+.foot nav{display:flex;gap:18px;margin-left:auto}
+.foot a{color:var(--muted)}
