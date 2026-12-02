@@ -1,16 +1,23 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connect to InkBeam</title><link rel="stylesheet" href="style.css">
+<title>Connect to InkBeam</title><meta name="theme-color" content="#0e1828">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
 <style>
-.box{background:#fff;border:1px solid #e3e5e8;border-radius:18px;padding:28px;text-align:center;margin-top:18px}
+.box{background:#fff;border:1px solid var(--rule);border-radius:18px;padding:28px;text-align:center;margin-top:18px}
 #code{font:600 2.2rem ui-monospace,Consolas,monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase;width:100%;max-width:340px;padding:12px;border:2px solid #c9ced6;border-radius:12px}
-#code:focus{outline:none;border-color:#1a73e8}
-button{font:600 1.1rem system-ui,sans-serif;background:#1a73e8;color:#fff;border:0;border-radius:12px;padding:12px 34px;margin-top:16px;cursor:pointer}
+#code:focus{outline:none;border-color:#1976d2}
+button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border-radius:12px;padding:12px 34px;margin-top:16px;cursor:pointer}
 #msg,#qrmsg{min-height:1.6em;margin-top:12px}.err{color:#c5221f}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
 #qr{display:flex;justify-content:center;margin:8px 0}#qr img,#qr svg{width:230px;height:230px;image-rendering:pixelated}
 </style></head><body>
-<nav><a href="index.html">Home</a><a href="privacy.html">Privacy Policy</a></nav>
+<header class="bar"><div class="bar-in">
+  <a class="brand" href="index.html" aria-label="InkBeam home"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 42c4-9 7-12 9-12s4 9 7 9 4-3 6-6" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="38" cy="32" r="5" fill="#2196f3"/><path d="M38 24a8 8 0 0 1 8 8" fill="none" stroke="#2196f3" stroke-width="4" stroke-linecap="round"/><path d="M38 17a15 15 0 0 1 15 15" fill="none" stroke="#6cb8f6" stroke-width="4" stroke-linecap="round"/></svg>
+    InkBeam</a>
+  <nav aria-label="Main"><a href="connect.html" aria-current="page">Connect a screen</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+</div></header>
+<main class="page">
 <h1>Connect to InkBeam</h1>
 <div id="again" class="box" style="display:none;padding:18px">
   <b>Used InkBeam on this computer before?</b> Open InkBeam on your phone, then
@@ -127,4 +134,9 @@ function startSession() {
   setTimeout(() => { es.close(); startSession(); }, 10 * 60 * 1000);
 }
 </script>
+</main>
+<footer class="foot"><div class="foot-in">
+  <span>Questions or support: <a href="mailto:inkbeam.app@gmail.com">inkbeam.app@gmail.com</a></span>
+  <nav aria-label="Footer"><a href="connect.html">Connect</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>
+</div></footer>
 </body></html>
