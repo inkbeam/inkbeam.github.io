@@ -6,7 +6,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <style>
-/* ---------- hero: write on the phone, the monitor mirrors it live ---------- */
+/* ---------- hero: zoom in and write on the phone, the monitor shows the whole page ---------- */
 .hero{background:radial-gradient(1200px 500px at 80% 10%,#1b2f4f 0%,var(--night) 60%);color:var(--white);overflow:hidden}
 .hero-in{max-width:1080px;margin:0 auto;padding:64px 24px 72px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:48px;align-items:center}
 .hero h1{font:750 clamp(2.3rem,4.4vw,3.5rem)/1.05 var(--display);letter-spacing:-.035em;margin:0 0 20px}
@@ -68,16 +68,45 @@
     <span class="soon">The Android app is coming soon to Google Play.</span>
   </div>
 
-  <svg class="demo" id="demo" viewBox="0 0 640 420" role="img" aria-label="A stylus writes on a phone, and each stroke appears a moment later on a computer monitor">
+  <svg class="demo" id="demo" viewBox="0 0 640 420" role="img" aria-label="A phone zoomed in on part of a page while a stylus writes; the monitor keeps showing the whole page without moving, and the writing appears there live">
     <defs>
+      <clipPath id="phoneScreen"><rect x="40" y="82" width="146" height="266" rx="10"/></clipPath>
       <clipPath id="monScreen"><rect x="262" y="52" width="346" height="216" rx="4"/></clipPath>
+      <!-- the note page (400 x 250). The phone and the monitor both show this same page. -->
+      <g id="pg">
+        <rect width="400" height="250" fill="#fff"/>
+        <path stroke="#e6ecf4" stroke-width="1" d="M0 62H400M0 160H400M0 214H400"/>
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4">
+          <g transform="translate(10 -5)" data-v="52 40 2.4" stroke="#14213a">
+            <path d="M20 30 L20 58"/><path d="M40 30 L40 58"/><path d="M20 44 L40 44"/>
+            <path d="M52 42 L52 58"/><path stroke-width="3.4" d="M52 33 L52 33.2"/>
+            <path d="M64 30 L64 50"/><path stroke-width="3.4" d="M64 57 L64 57.2"/>
+          </g>
+          <g transform="translate(16 40)" stroke="#1976d2">
+            <path data-v="56 132 2.4" d="M14 92 C16 82 32 82 32 92 C32 100 18 106 14 112 L34 112"/>
+            <path data-v="56 132 2.4" d="M42 102 L58 102"/><path data-v="56 132 2.4" d="M50 94 L50 110"/>
+            <path data-v="100 134 2.4" d="M66 88 C72 82 84 84 82 92 C81 97 75 99 72 99 C80 99 86 103 84 108 C82 114 70 115 66 110"/>
+            <path data-v="100 134 2.4" d="M94 98 L110 98"/><path data-v="100 134 2.4" d="M94 106 L110 106"/>
+            <path data-v="140 138 2.4" d="M134 86 L121 86 L119 97 C125 93 136 95 135 103 C134 112 123 114 117 110"/>
+            <path data-v="140 138 2.4" stroke="#e53935" d="M126 80 C144 80 145 112 128 117 C112 120 108 92 120 84 C124 81 130 80 134 82"/>
+          </g>
+          <g transform="translate(230 -20)">
+            <path data-v="304 166 1.5" stroke="#14213a" d="M30 222 L74 150 L120 222 L28 223"/>
+            <path data-v="304 166 1.5" stroke="#2e9d50" stroke-width="2.8" d="M60 196 L70 208 L92 178"/>
+          </g>
+        </g>
+      </g>
     </defs>
 
-    <!-- monitor: mirrors the phone's page live -->
+    <!-- monitor: the whole page, locked in place -->
     <rect x="250" y="40" width="370" height="240" rx="14" fill="#22324d"/>
-    <rect x="262" y="52" width="346" height="216" rx="4" fill="#0b1422"/>
-    <g clip-path="url(#monScreen)" id="monSlot"></g>
-    <g id="live">
+    <g clip-path="url(#monScreen)">
+      <g transform="translate(262 52) scale(.865)">
+        <use href="#pg"/>
+        <rect id="box" x="21.6" y="-15.4" width="60.8" height="110.8" rx="3" fill="rgba(33,150,243,.08)" stroke="#2196f3" stroke-width="2" stroke-dasharray="6 4"/>
+      </g>
+    </g>
+    <g>
       <rect x="548" y="62" width="50" height="20" rx="10" fill="#e53935"/>
       <circle cx="560" cy="72" r="3.5" fill="#fff"/>
       <text x="567" y="76.5" fill="#fff" font-family="Segoe UI,system-ui,sans-serif" font-size="11" font-weight="700">LIVE</text>
@@ -91,36 +120,15 @@
       <path class="beam" id="beam2" d="M206 216 a38 38 0 0 1 38 -38" stroke="#6cb8f6" stroke-width="5"/>
     </g>
 
-    <!-- phone: where you write -->
+    <!-- phone: zoomed in on part of the page -->
     <rect x="28" y="60" width="170" height="310" rx="26" fill="#22324d"/>
     <rect x="40" y="82" width="146" height="266" rx="10" fill="#fff"/>
     <rect x="93" y="68" width="40" height="6" rx="3" fill="#33496d"/>
-    <g id="page" transform="translate(40 82)">
-      <rect width="146" height="266" rx="10" fill="#fff"/>
-      <path stroke="#e6ecf4" stroke-width="1" d="M8 64H138M8 120H138M8 236H138"/>
-      <g class="strokes" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <path stroke="#14213a" stroke-width="3" d="M20 30 L20 58"/>
-        <path stroke="#14213a" stroke-width="3" d="M40 30 L40 58"/>
-        <path stroke="#14213a" stroke-width="3" d="M20 44 L40 44"/>
-        <path stroke="#14213a" stroke-width="3" d="M52 42 L52 58"/>
-        <path stroke="#14213a" stroke-width="4" d="M52 33 L52 33.2"/>
-        <path stroke="#14213a" stroke-width="3" d="M64 30 L64 50"/>
-        <path stroke="#14213a" stroke-width="4" d="M64 57 L64 57.2"/>
-        <path stroke="#1976d2" stroke-width="3" d="M14 92 C16 82 32 82 32 92 C32 100 18 106 14 112 L34 112"/>
-        <path stroke="#1976d2" stroke-width="3" d="M42 102 L58 102"/>
-        <path stroke="#1976d2" stroke-width="3" d="M50 94 L50 110"/>
-        <path stroke="#1976d2" stroke-width="3" d="M66 88 C72 82 84 84 82 92 C81 97 75 99 72 99 C80 99 86 103 84 108 C82 114 70 115 66 110"/>
-        <path stroke="#1976d2" stroke-width="3" d="M94 98 L110 98"/>
-        <path stroke="#1976d2" stroke-width="3" d="M94 106 L110 106"/>
-        <path stroke="#1976d2" stroke-width="3" d="M134 86 L121 86 L119 97 C125 93 136 95 135 103 C134 112 123 114 117 110"/>
-        <path stroke="#e53935" stroke-width="2.6" d="M126 80 C144 80 145 112 128 117 C112 120 108 92 120 84 C124 81 130 80 134 82"/>
-        <path stroke="#14213a" stroke-width="3" d="M30 222 L74 150 L120 222 L28 223"/>
-        <path stroke="#2e9d50" stroke-width="3.4" d="M60 196 L70 208 L92 178"/>
-      </g>
-    </g>
+    <g clip-path="url(#phoneScreen)"><use id="phoneView" href="#pg" transform="translate(-11.8 119) scale(2.4)"/></g>
+    <text id="zoom" x="176" y="102" text-anchor="end" fill="#5a6678" font-family="Segoe UI,system-ui,sans-serif" font-size="11" font-weight="600">240%</text>
 
     <!-- the stylus -->
-    <g id="pen" transform="translate(130 300)" style="display:none">
+    <g id="pen" style="display:none">
       <g transform="rotate(-50)">
         <rect x="7" y="-4" width="58" height="8" rx="4" fill="#dbe4f0"/>
         <rect x="52" y="-4" width="13" height="8" rx="4" fill="#2196f3"/>
@@ -128,46 +136,58 @@
       </g>
     </g>
 
-    <text x="113" y="400" text-anchor="middle" fill="#c3cfdf" font-family="Segoe UI,system-ui,sans-serif" font-size="15" font-weight="600">You write on your phone</text>
-    <text x="435" y="358" text-anchor="middle" fill="#c3cfdf" font-family="Segoe UI,system-ui,sans-serif" font-size="15" font-weight="600">The big screen shows it live</text>
+    <text x="113" y="396" text-anchor="middle" fill="#c3cfdf" font-family="Segoe UI,system-ui,sans-serif" font-size="14.5" font-weight="600">Zoom in and write on your phone</text>
+    <text x="435" y="354" text-anchor="middle" fill="#c3cfdf" font-family="Segoe UI,system-ui,sans-serif" font-size="14.5" font-weight="600">The screen shows the whole page</text>
+    <text x="435" y="374" text-anchor="middle" fill="#8fa2bc" font-family="Segoe UI,system-ui,sans-serif" font-size="13">and stays put while you move around</text>
   </svg>
   <script>
   (function(){
-    var svg=document.getElementById('demo'),page=document.getElementById('page');
-    // monitor shows a copy of the phone's page, scaled up to fill the screen height
-    var mon=page.cloneNode(true);mon.removeAttribute('id');
-    var s=216/266;mon.setAttribute('transform','translate('+(262+(346-146*s)/2)+' 52) scale('+s+')');
-    document.getElementById('monSlot').appendChild(mon);
     if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-
-    var A=[].slice.call(page.querySelectorAll('.strokes path')),B=[].slice.call(mon.querySelectorAll('.strokes path'));
-    var pen=document.getElementById('pen'),b1=document.getElementById('beam1'),b2=document.getElementById('beam2');
-    var SPEED=.13,GAP=170,LAG=140,HOLD=2600,FADE=500,t0=0,segs=[],T=0;
-    A.forEach(function(p,i){
-      var L=p.getTotalLength(),d=Math.max(70,L/SPEED);
-      [p,B[i]].forEach(function(q){q.style.strokeDasharray=L+' '+L;q.style.strokeDashoffset=L});
-      segs.push({p:p,q:B[i],L:L,s:T,e:T+d});T+=d+GAP;
+    var pg=document.getElementById('pg'),view=document.getElementById('phoneView'),box=document.getElementById('box'),
+        zl=document.getElementById('zoom'),pen=document.getElementById('pen'),b1=document.getElementById('beam1'),b2=document.getElementById('beam2');
+    var CX=113,CY=215,W=146,H=266;
+    // every stroke, with its offset on the page and where the phone is looking while it's written
+    var S=[].slice.call(pg.querySelectorAll('path')).filter(function(p){return p.closest('g[transform]')}).map(function(p){
+      var g=p.closest('g[transform]'),m=/translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform'));
+      var v=(p.getAttribute('data-v')||g.getAttribute('data-v')).split(' ').map(Number);
+      return{p:p,L:p.getTotalLength(),tx:+m[1],ty:+m[2],v:v};
     });
-    var END=T-GAP,LOOP=END+LAG+HOLD+FADE;
-    function at(seg,f){var pt=seg.p.getPointAtLength(seg.L*f);return[pt.x+40,pt.y+82]}
-    function set(q,L,f){q.style.strokeDashoffset=L*(1-Math.max(0,Math.min(1,f)))}
+    var SPEED=.07,T=0,LAG=110;
+    S.forEach(function(s,i){
+      var moved=i&&(s.v+'')!==(S[i-1].v+''),gap=i?(moved?650:150):300;
+      s.s=T+gap;s.e=s.s+Math.max(60,s.L/SPEED);T=s.e;
+      s.p.style.strokeDasharray=s.L+' '+s.L;s.p.style.strokeDashoffset=s.L;
+    });
+    var END=T,HOLD=2600,FADE=500,BACK=700,LOOP=END+HOLD+FADE+BACK,t0=0;
+    function ease(k){return k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2}
+    function pt(s,f){var q=s.p.getPointAtLength(s.L*f);return[q.x+s.tx,q.y+s.ty]}
+    function lerp(a,b,k){return a.map(function(x,i){return x+(b[i]-x)*k})}
     pen.style.display='';
     function frame(now){
-      if(!t0)t0=now;var t=(now-t0)%LOOP,down=false,pos=null;
-      var fade=t>END+LAG+HOLD?1-(t-END-LAG-HOLD)/FADE:1;
-      page.querySelector('.strokes').style.opacity=mon.querySelector('.strokes').style.opacity=fade;
-      for(var i=0;i<segs.length;i++){
-        var g=segs[i],d=g.e-g.s;
-        set(g.p,g.L,(t-g.s)/d);set(g.q,g.L,(t-LAG-g.s)/d);
-        if(t>=g.s&&t<=g.e){pos=at(g,(t-g.s)/d);down=true}
-        else if(!pos&&i<segs.length-1&&t>g.e&&t<segs[i+1].s){
-          var a=at(g,1),b=at(segs[i+1],0),k=(t-g.e)/GAP;
-          pos=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k-Math.sin(k*Math.PI)*6];
-        }
+      if(!t0)t0=now;var t=(now-t0)%LOOP,v,p,down=false;
+      var ink=t<END+HOLD?1:Math.max(0,1-(t-END-HOLD)/FADE);
+      pg.querySelector('g[fill=none]').style.opacity=ink;
+      // the ink is drawn once on the page, so phone and monitor show it together (a hair later on the monitor would need two copies)
+      S.forEach(function(s){var f=Math.max(0,Math.min(1,(t-s.s)/(s.e-s.s)));s.p.style.strokeDashoffset=s.L*(1-f)});
+      if(t>=END+HOLD){ // ease back to the start for the next loop
+        var k=ease(Math.min(1,(t-END-HOLD)/(FADE+BACK)));v=lerp(S[S.length-1].v,S[0].v,k);p=lerp(pt(S[S.length-1],1),pt(S[0],0),k);
+      }else if(t<S[0].s){v=S[0].v;p=pt(S[0],0)}
+      else for(var i=0;i<S.length;i++){
+        var s=S[i];
+        if(t>=s.s&&t<=s.e){v=s.v;p=pt(s,(t-s.s)/(s.e-s.s));down=true;break}
+        var n=S[i+1];
+        if(!n||(t>s.e&&t<n.s)){
+          if(!n){v=s.v;p=pt(s,1);break}
+          var k=ease((t-s.e)/(n.s-s.e));v=lerp(s.v,n.v,k);p=lerp(pt(s,1),pt(n,0),k);break}
       }
-      if(!pos){pos=t<segs[0].s?at(segs[0],0):at(segs[segs.length-1],1);pos=[pos[0]+(t>END?Math.min(1,(t-END)/400)*14:0),pos[1]+(t>END?Math.min(1,(t-END)/400)*14:0)]}
-      pen.setAttribute('transform','translate('+pos[0].toFixed(1)+' '+(pos[1]-(down?0:4)).toFixed(1)+')');
-      var w=down?.55+.45*Math.sin(now/120):.25;b1.style.opacity=w;b2.style.opacity=down?.55+.45*Math.sin(now/120-1.2):.25;
+      var Z=v[2];
+      view.setAttribute('transform','translate('+(CX-v[0]*Z).toFixed(2)+' '+(CY-v[1]*Z).toFixed(2)+') scale('+Z.toFixed(3)+')');
+      box.setAttribute('x',(v[0]-W/2/Z).toFixed(2));box.setAttribute('y',(v[1]-H/2/Z).toFixed(2));
+      box.setAttribute('width',(W/Z).toFixed(2));box.setAttribute('height',(H/Z).toFixed(2));
+      zl.textContent=Math.round(Z*100)+'%';
+      var lift=down?0:5;
+      pen.setAttribute('transform','translate('+(CX+(p[0]-v[0])*Z).toFixed(1)+' '+(CY+(p[1]-v[1])*Z-lift).toFixed(1)+')');
+      b1.style.opacity=down?.55+.45*Math.sin(now/120):.25;b2.style.opacity=down?.55+.45*Math.sin(now/120-1.2):.25;
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
