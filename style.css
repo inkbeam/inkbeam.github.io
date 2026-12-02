@@ -1,9 +1,13 @@
 /* InkBeam site. Colours come from the app icon: night navy, beam blue, white ink. */
+/* Inter (SIL Open Font License), served from this site so text sits the same way on every device. */
+@font-face{font-family:"InkBeam Inter";src:url(fonts/inter-regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"InkBeam Inter";src:url(fonts/inter-semibold.woff) format("woff");font-weight:500 650;font-display:swap}
+@font-face{font-family:"InkBeam Inter";src:url(fonts/inter-bold.woff) format("woff");font-weight:651 900;font-display:swap}
 :root{
   --night:#0e1828; --night-2:#16233a; --beam:#2196f3; --beam-light:#6cb8f6; --beam-ink:#1668c4;
   --paper:#f6f8fb; --rule:#dfe6f0; --ink:#14213a; --muted:#5a6678; --white:#fff;
-  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"SF Pro Text",Roboto,sans-serif;
-  --display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"SF Pro Display",Roboto,sans-serif;
+  --sans:"InkBeam Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"SF Pro Text",Roboto,sans-serif;
+  --display:"InkBeam Inter","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"SF Pro Display",Roboto,sans-serif;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
