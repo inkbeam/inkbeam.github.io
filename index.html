@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>InkBeam: handwritten notes on your phone, shown on a big screen</title>
 <meta name="description" content="InkBeam is a handwriting and note-taking app for Android. Write on your phone while any computer, TV or projector shows the whole page live in a browser.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#0e1828">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <style>
@@ -43,7 +43,7 @@ dd{margin:4px 0 0}
 
 /* the phone-and-monitor animation: the same page drawn on both screens at once */
 .hero{background:var(--navy);color:#fff}
-.hero .intro{padding:52px 20px 48px}
+.hero .intro{padding:36px 20px 48px}
 .hero h1{color:#fff}
 .hero p{color:#c6d1e0}
 .hero .muted{color:#93a4bb}
@@ -51,12 +51,12 @@ dd{margin:4px 0 0}
 .beam{opacity:.25}
 @media (prefers-reduced-motion:reduce){.beam{opacity:.8}}
 .notes{display:grid;grid-template-columns:1fr 360px;gap:48px;align-items:start}
-@media (max-width:820px){.notes{grid-template-columns:1fr;gap:24px}}
+@media (max-width:820px){.notes{grid-template-columns:1fr;gap:24px}.hero .intro{padding-top:20px}}
 </style></head><body>
 
-<header class="bar"><div class="bar-in">
+<header class="bar dark"><div class="bar-in">
   <a class="brand" href="index.html"><img src="favicon.svg" alt="">InkBeam</a>
-  <nav aria-label="Main"><a href="connect.html">Connect a screen</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+  <nav aria-label="Main"><a class="cta" href="connect.html">Connect a screen</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
 </div></header>
 
 <main>
