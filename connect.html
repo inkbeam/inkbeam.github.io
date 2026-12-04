@@ -7,6 +7,7 @@
 .box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;text-align:center;margin-top:18px}
 #code{font:600 2.2rem ui-monospace,Consolas,monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase;width:100%;max-width:340px;padding:12px;border:2px solid #c9ced6;border-radius:12px}
 #code:focus{outline:none;border-color:#1976d2}
+#code::placeholder{color:#c9ced6;opacity:1}
 button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border-radius:12px;padding:12px 34px;margin-top:16px;cursor:pointer}
 #msg,#qrmsg{min-height:1.6em;margin-top:12px}.err{color:#c5221f}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
@@ -34,7 +35,7 @@ button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border
     <h2 style="margin-top:0">Or type the code</h2>
     <p class="muted">The 3-character code shown in InkBeam. No internet? Type the longer code shown under it.</p>
     <form id="f" autocomplete="off">
-      <input id="code" placeholder="e.g. K7Q" maxlength="20" spellcheck="false" autocapitalize="characters" inputmode="text" aria-label="Connect code">
+      <input id="code" placeholder="K7Q" maxlength="20" spellcheck="false" autocapitalize="characters" inputmode="text" aria-label="Connect code">
       <br><button type="submit">Connect</button>
     </form>
     <div id="msg"></div>
