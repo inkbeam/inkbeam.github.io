@@ -32,9 +32,9 @@ button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border
   </div>
   <div class="box">
     <h2 style="margin-top:0">Or type the code</h2>
-    <p class="muted">Shown in InkBeam's Monitor panel. Works without internet.</p>
+    <p class="muted">The 3-character code shown in InkBeam. No internet? Type the longer code shown under it.</p>
     <form id="f" autocomplete="off">
-      <input id="code" placeholder="XXXX-XXXX" maxlength="20" spellcheck="false" autocapitalize="characters" inputmode="text" aria-label="Connect code">
+      <input id="code" placeholder="e.g. K7Q" maxlength="20" spellcheck="false" autocapitalize="characters" inputmode="text" aria-label="Connect code">
       <br><button type="submit">Connect</button>
     </form>
     <div id="msg"></div>
@@ -43,6 +43,7 @@ button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border
 <p class="muted" style="margin-top:24px">This computer and the phone must be on the same Wi-Fi (or the computer connected to the phone's hotspot). Scanning passes your phone's local network address through a one-time session that's deleted as soon as this page reads it. Typing the code sends nothing anywhere.</p>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script>
+const DB = "https://inkbeam-c91fa-default-rtdb.firebaseio.com";
 // Keep in step with ConnectCode.kt in the app (same alphabet and bit layout).
 const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 function decode(raw) {
@@ -75,10 +76,34 @@ try {
 } catch (e) {}
 inp.addEventListener("input", () => {
   const c = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
-  inp.value = c.match(/.{1,4}/g)?.join("-") ?? "";
+  inp.value = c.length <= 3 ? c : (c.match(/.{1,4}/g)?.join("-") ?? "");   // short codes stay as typed; long ones get a dash
   msg.textContent = ""; msg.className = "";
 });
+const SHORT = /^[2-9ABCDEFGHJKMNPQRSTVWXYZ]{3}$/;
+// 3-character code: the phone put its address under it in Realtime Database (needs internet; good for 10 minutes)
+async function goShort(c) {
+  msg.className = ""; msg.textContent = "Looking up the code…";
+  try {
+    const r = await fetch(DB + "/c/" + c + ".json", { cache: "no-store" });
+    const d = r.ok ? await r.json() : null;
+    const u = d && d.u;
+    if (typeof u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(u)) {
+      msg.innerHTML = 'Opening… If nothing happens, <a href="' + u + '">tap here</a>.';
+      remember(u);
+      location.href = u;
+      return;
+    }
+    msg.className = "err"; msg.textContent = "That code isn't active. Codes last 10 minutes: check the one on your phone now.";
+  } catch (e) {
+    msg.className = "err"; msg.textContent = "No internet here? Type the longer code shown under the short one on your phone.";
+  }
+}
 function go(raw) {
+  const c = raw.toUpperCase().replace(/[^0-9A-Z]/g, "");
+  if (c.length === 3) {
+    if (!SHORT.test(c)) { msg.className = "err"; msg.textContent = "That code doesn't look right. Check it on your phone."; return; }
+    goShort(c); return;
+  }
   const url = decode(raw);
   if (!url) { msg.className = "err"; msg.textContent = "That code doesn't look right. Check it in the Monitor panel on your phone."; return; }
   msg.innerHTML = 'Opening… If nothing happens, <a href="' + url + '">tap here</a>.';
@@ -91,7 +116,6 @@ const pre = params.get("c");
 if (pre) { inp.value = pre; inp.dispatchEvent(new Event("input")); go(pre); }
 
 // ---- scan to connect: one-time session in Firebase Realtime Database (REST + live stream, no SDK)
-const DB = "https://inkbeam-c91fa-default-rtdb.firebaseio.com";
 const qrmsg = document.getElementById("qrmsg");
 if (params.get("s")) {
   // opened on a phone by its camera without InkBeam installed (InkBeam normally opens this link itself)
