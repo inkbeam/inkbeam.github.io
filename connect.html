@@ -19,7 +19,7 @@ button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border
 <main class="page">
 <h1>Connect to InkBeam</h1>
 <div id="again" class="box" style="display:none;padding:18px">
-  <b>Used InkBeam on this computer before?</b> Open InkBeam on your phone, then
+  <b>Allowed this computer with "Always allow" before?</b> Open InkBeam on your phone, then
   <a id="againlink" href="#"><button type="button" style="margin:0 0 0 8px;padding:8px 22px">Reconnect</button></a>
   <p class="muted" style="margin:8px 0 0">If the phone is on a different Wi-Fi or hotspot now, scan or type the new code below instead.</p>
 </div>
@@ -40,7 +40,7 @@ button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border
     <div id="msg"></div>
   </div>
 </div>
-<p class="muted" style="margin-top:24px">This computer and the phone must be on the same Wi-Fi (or the computer connected to the phone's hotspot). Scanning passes your phone's local network address through a one-time session that's deleted as soon as this page reads it. Typing the code sends nothing anywhere.</p>
+<p class="muted" style="margin-top:24px">This computer and the phone must be on the same Wi-Fi (or the computer connected to the phone's hotspot). Scanning, or typing the 3-character code, passes your phone's local network address through Google Firebase; it's deleted as soon as this page reads it (a 3-character code expires after 10 minutes anyway). Typing the longer code sends nothing anywhere. Either way, your phone asks you to allow this computer before it shows anything.</p>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script>
 const DB = "https://inkbeam-c91fa-default-rtdb.firebaseio.com";
@@ -66,10 +66,14 @@ function decode(raw) {
   return "http://" + ip.join(".") + ":" + port + "/" + code;
 }
 const inp = document.getElementById("code"), msg = document.getElementById("msg");
-function remember(url) { try { localStorage.setItem("inkbeam-lastUrl", url); } catch (e) {} }
+// Only the phone's address is remembered here, never the monitor code: on a shared or school computer the next person
+// gets the code page. A computer allowed with "Always allow" still has the code in its cookie, so Reconnect opens straight away.
+const noCode = url => url.replace(/\/[0-9]{6}$/, "/");
+function remember(url) { try { localStorage.setItem("inkbeam-lastUrl", noCode(url)); } catch (e) {} }
 try {
-  const last = localStorage.getItem("inkbeam-lastUrl");
-  if (last && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(last)) {
+  let last = localStorage.getItem("inkbeam-lastUrl");
+  if (last && /^http:\/\/[0-9.]+:[0-9]+\/([0-9]{6})?$/.test(last)) {
+    if (last !== noCode(last)) { last = noCode(last); localStorage.setItem("inkbeam-lastUrl", last); }   // saved by an older version
     document.getElementById("againlink").href = last;
     document.getElementById("again").style.display = "block";
   }
@@ -88,6 +92,8 @@ async function goShort(c) {
     const d = r.ok ? await r.json() : null;
     const u = d && d.u;
     if (typeof u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(u)) {
+      // used: take it off the database now instead of leaving it there for 10 minutes
+      fetch(DB + "/c/" + c + ".json", { method: "DELETE", keepalive: true }).catch(() => {});
       msg.innerHTML = 'Opening… If nothing happens, <a href="' + u + '">tap here</a>.';
       remember(u);
       location.href = u;
@@ -145,7 +151,7 @@ function startSession() {
     const v = d && d.data, u = v && (v.u || (d.path === "/u" ? v : null));
     if (typeof u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(u)) {
       es.close();
-      fetch(DB + "/s/" + sid + ".json", { method: "DELETE" }).catch(() => {});
+      fetch(DB + "/s/" + sid + ".json", { method: "DELETE", keepalive: true }).catch(() => {});
       qrmsg.innerHTML = 'Connected! Opening… If nothing happens, <a href="' + u + '">click here</a>.';
       remember(u);
       location.href = u;
