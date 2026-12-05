@@ -9,7 +9,7 @@
 </div></header>
 <main class="page">
 <h1>Privacy Policy</h1>
-<p class="muted">Effective December 3, 2026</p>
+<p class="muted">Effective December 4, 2026</p>
 
 <p>This policy explains how the InkBeam Android app ("InkBeam", "the app", "we") handles your information. In short: your notes stay on your device and in places you choose. We don't run servers that collect your data, and we don't sell or share it.</p>
 
@@ -21,6 +21,9 @@
 
 <h2>Connecting a computer with inkbeam.app/connect (optional)</h2>
 <p>On inkbeam.app/connect you can connect a computer by scanning a QR code with InkBeam or by typing the 3-character code the app shows. For either one, the app sends only this phone's monitor address on your own network, including the monitor code (for example http://192.168.1.5:8765/123456), to Google Firebase Realtime Database, so the page on your computer can open it. The app sends a 3-character code as soon as it shows it. It stops working after 10 minutes, and InkBeam removes it sooner once it's used, when you allow a computer, or when you disconnect the monitor. A QR session is deleted as soon as the page reads it. This address only works on your own Wi-Fi or hotspot, and your phone still asks before showing anything. Typing the longer code shown in the app sends nothing anywhere: the page works the address out from the code by itself. The connect page remembers your phone's local address (not the monitor code) in that browser so it can offer a Reconnect button.</p>
+
+<h2>Private network and USB cable (optional)</h2>
+<p>If there's no Wi-Fi, InkBeam can make its own small Wi-Fi network (Wi-Fi Direct, or Android's local-only hotspot) that a computer joins to show your notes, or you can connect with a USB cable. To make the network, Android requires the "Nearby devices" permission (on Android 12 and older, "Location", which Android ties to Wi-Fi features). InkBeam uses it only to make the network and never reads, stores or sends your location. The network has no internet connection; only devices you give the network password to can join it, and nothing leaves that network. The network's name and password are saved on your phone so a computer can rejoin it; "New password" in the app replaces them.</p>
 
 <h2>Google Drive backup (optional)</h2>
 <p>If you turn on Google Drive backup, InkBeam asks for permission to use your Google Drive with the limited <code>drive.file</code> scope. With this permission the app can only see and change files it creates itself, in a "InkBeam" folder in your Drive. It can't see your other Drive files. Backups go directly from your phone to your Google account. They don't pass through any server of ours.</p>
@@ -37,7 +40,10 @@
 <p>The app only opens pictures, PDFs and folders that you pick yourself. It copies them into the note you're working on. Exports and shared files go only where you choose to send or save them.</p>
 
 <h2>Microphone and lesson recordings (optional)</h2>
-<p>If you use Record, InkBeam asks for the microphone so your voice can be included in the lesson video. Audio is only captured while a recording is running, and the finished video is saved on your device (Movies/InkBeam). InkBeam never uploads recordings; they are shared only if you choose to share them.</p>
+<p>If you use Record or Audio, InkBeam asks for the microphone. Audio is only captured while a recording you started is running, and a notification shows the whole time (recording continues if you briefly leave the app). Lesson videos are saved on your device (Movies/InkBeam). Audio notes recorded with a note are stored with that note on your phone and are included in your backups (including Google Drive, if you turned it on). InkBeam never uploads recordings to us; they are shared only if you choose to share them.</p>
+
+<h2>InkBeam Pro purchases</h2>
+<p>InkBeam Pro is bought through Google Play. Google handles the payment, and InkBeam never sees your card or payment details. The app asks Google Play whether the Google account on your phone owns Pro and keeps only that answer (and the type of plan) on your phone. You can manage or cancel a subscription in Google Play. Occasionally InkBeam offers Pro for free for a limited time: the app checks the dates of such a promotion with Google Firebase Remote Config, which, like the services below, uses a random app-instance ID and not your name or contact details.</p>
 <h2>Crash reports and usage statistics (optional)</h2>
 <p>The first time you open InkBeam, you choose whether to share two kinds of information, and you can change either one anytime in Settings → More → Privacy. Nothing is sent until you choose.</p>
 <ul>
