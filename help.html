@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InkBeam Help: connecting a screen, school Wi-Fi, USB and more</title><meta name="theme-color" content="#ffffff">
+<meta name="description" content="How to show InkBeam on a computer, TV or projector: same Wi-Fi, phone hotspot, InkBeam's private network with no Wi-Fi, or a USB cable. Fixes for school Wi-Fi.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style>
+.page .lead{font-size:18px;line-height:1.55;margin:8px 0 24px}
+.page .toc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px;padding:0;list-style:none}
+.page .toc a{display:inline-block;padding:7px 14px;border-radius:999px;background:rgba(33,150,243,.10);text-decoration:none;font-weight:600;font-size:15px}
+.page .way{border:1px solid rgba(127,127,127,.25);border-radius:16px;padding:18px 20px;margin:14px 0}
+.page .way h3{margin:0 0 4px;font-size:18px}
+.page .way .when{margin:0 0 10px;opacity:.75;font-size:15px}
+.page .way ol{margin:0;padding-left:22px;line-height:1.6}
+.page .addr{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-weight:700;background:rgba(127,127,127,.14);padding:2px 8px;border-radius:6px}
+.page .tip{border-left:4px solid #2196f3;background:rgba(33,150,243,.08);padding:12px 16px;border-radius:0 12px 12px 0;margin:16px 0}
+.page dt{font-weight:700;margin-top:18px}
+.page dd{margin:4px 0 0}
+</style></head><body>
+<header class="bar"><div class="bar-in">
+  <a class="brand" href="index.html"><img src="favicon.svg" alt="">InkBeam</a>
+  <nav aria-label="Main"><a class="cta" href="connect.html">Connect a screen</a><a href="help.html" aria-current="page">Help</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+</div></header>
+<main class="page">
+<h1>Help</h1>
+<p class="lead">Show your notes on any computer, TV or projector. Pick the way that fits where you are. Nothing needs to be installed on the computer.</p>
+<ul class="toc">
+  <li><a href="#wifi">Same Wi-Fi</a></li>
+  <li><a href="#school">School Wi-Fi blocked</a></li>
+  <li><a href="#private">No Wi-Fi at all</a></li>
+  <li><a href="#usb">USB cable</a></li>
+  <li><a href="#address">Address won't open</a></li>
+  <li><a href="#faq">Questions</a></li>
+</ul>
+
+<h2 id="wifi">On the same Wi-Fi (home, office)</h2>
+<div class="way">
+  <p class="when">Phone and computer on the same Wi-Fi network.</p>
+  <ol>
+    <li>In InkBeam, tap <b>Connect a screen</b> (or Monitor in a note).</li>
+    <li>On the computer, open <a href="connect.html">inkbeam.app/connect</a>.</li>
+    <li>Type the <b>3-character code</b> from your phone, or tap <b>Scan</b> on the phone and scan the QR on the computer.</li>
+    <li>Your phone asks <b>"Show your notes on this computer?"</b> Tap <b>Allow</b>.</li>
+  </ol>
+</div>
+
+<h2 id="school">School or work Wi-Fi won't connect</h2>
+<p>Many school and office networks stop devices from talking to each other, so the computer can't reach your phone. Use one of these instead. All of them work without the school network:</p>
+<div class="way">
+  <h3>1. Your phone's hotspot</h3>
+  <p class="when">Easiest when the computer has Wi-Fi.</p>
+  <ol>
+    <li>Turn on your phone's <b>Mobile Hotspot</b> in its settings.</li>
+    <li>Connect the computer to that hotspot.</li>
+    <li>Open <a href="connect.html">inkbeam.app/connect</a> and type the code, or open <span class="addr">inkbeam.local:8765</span>.</li>
+  </ol>
+</div>
+<div class="way">
+  <h3>2. InkBeam's private network</h3>
+  <p class="when">No internet or data needed. See <a href="#private">below</a>.</p>
+</div>
+<div class="way">
+  <h3>3. A USB cable</h3>
+  <p class="when">For desktops without Wi-Fi. See <a href="#usb">below</a>.</p>
+</div>
+
+<h2 id="private">No Wi-Fi at all: InkBeam's private network</h2>
+<div class="way">
+  <p class="when">InkBeam makes its own small Wi-Fi network. No internet, no data, and the computer remembers it for next time.</p>
+  <ol>
+    <li>In InkBeam: <b>Connect a screen → No Wi-Fi? Make a private network</b>. If asked, turn on your phone's Wi-Fi (it doesn't need to join a network) and allow <b>Nearby devices</b>.</li>
+    <li>On the computer, join the network shown (name starts with <b>DIRECT-</b>) with the 8-character password, or scan the QR code with the laptop's <b>Camera</b> app and tap <b>Join</b>.</li>
+    <li>Open <span class="addr">inkbeam.local:8765</span> in the computer's browser. No code needed on your private network.</li>
+  </ol>
+</div>
+<div class="tip"><b>Next time:</b> the name and password stay the same, so the computer joins by itself. Bookmark the page and it's one click.</div>
+
+<h2 id="usb">USB cable</h2>
+<div class="way">
+  <p class="when">Works with Windows and most Linux computers. Macs usually need extra software.</p>
+  <ol>
+    <li>Plug your phone into the computer.</li>
+    <li>On the phone: <b>Settings → Connections → Mobile Hotspot and Tethering → USB tethering</b> (the menu names vary a little by phone). In InkBeam, <b>Connect a screen → USB cable</b> shows the steps.</li>
+    <li>Open <span class="addr">inkbeam.local:8765</span> in the computer's browser.</li>
+  </ol>
+</div>
+
+<h2 id="address">The address won't open</h2>
+<ul>
+  <li>Type it with <span class="addr">http://</span> in front: <span class="addr">http://inkbeam.local:8765</span>. Some browsers search instead of opening it otherwise.</li>
+  <li>Use the number address InkBeam shows under <b>"If it doesn't open, type this instead"</b> (for example <span class="addr">http://192.168.43.1:8765</span>).</li>
+  <li><span class="addr">inkbeam.local</span> works on your phone's hotspot, private network and USB cable. On ordinary Wi-Fi, use <a href="connect.html">inkbeam.app/connect</a> and the code.</li>
+  <li>The number after the colon is almost always <b>8765</b>. InkBeam always shows the exact address, so check it there if it's different.</li>
+</ul>
+
+<h2 id="faq">Questions</h2>
+<dl>
+  <dt>Does the computer need an app?</dt>
+  <dd>No, just a web browser: Chrome, Edge, Safari or Firefox.</dd>
+  <dt>Does it need internet?</dt>
+  <dd>No. Wi-Fi, a hotspot, a USB cable or InkBeam's private network all work offline. Only inkbeam.app/connect needs internet on the computer.</dd>
+  <dt>The phone asks "Show your notes on this computer?"</dt>
+  <dd>That's on purpose: nothing appears on a computer until you tap Allow. <b>Always allow</b> remembers that computer; <b>Allow once</b> asks again next time.</dd>
+  <dt>Will the screen freeze if I open another app?</dt>
+  <dd>No. While a screen is connected, InkBeam keeps it live and shows a notification with Freeze, Blank and Stop.</dd>
+  <dt>Can more than one screen watch?</dt>
+  <dd>Free shows one screen at a time. InkBeam Pro lets a whole class watch, and draw from the big screen if you allow it.</dd>
+  <dt>I bought InkBeam Pro on another phone</dt>
+  <dd>Sign in to Google Play with the same account, then in InkBeam: <b>Settings → InkBeam Pro → Restore purchases</b>.</dd>
+  <dt>Moving to a new phone</dt>
+  <dd>Turn on <b>Google Drive backup</b> (Settings → Backup &amp; Restore), or save a backup copy, then on the new phone use <b>Restore notes</b>.</dd>
+</dl>
+
+<h2>Still stuck?</h2>
+<p>Email <a href="mailto:inkbeam.app@gmail.com">inkbeam.app@gmail.com</a> with your phone model and which way you tried. A screenshot helps.</p>
+</main>
+<footer class="foot"><div class="foot-in">
+  <span>Questions or support: <a href="mailto:inkbeam.app@gmail.com">inkbeam.app@gmail.com</a></span>
+  <nav aria-label="Footer"><a href="connect.html">Connect</a><a href="help.html">Help</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>
+</div></footer>
+</body></html>
