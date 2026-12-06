@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connect to InkBeam</title><meta name="theme-color" content="#ffffff">
+<title>Connect to InkBeam</title><meta name="theme-color" content="#0e1a2b"><meta name="color-scheme" content="dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <style>
@@ -13,8 +13,20 @@ button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
 #qr{display:flex;justify-content:center;margin:8px 0}#qr img,#qr svg{width:230px;height:230px;image-rendering:pixelated}
 #msg .hint,#qrmsg .hint{display:block;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(59,91,219,.12);color:inherit;font-size:15px;line-height:1.4}
+/* dark, like the app (InkBeam Navy) */
+body{--ink:#e8eef6;--muted:#8fa6c2;--line:#2a3f5c;--bg:#0e1a2b;--soft:#0b1524;--blue:#64b5f6;background:var(--bg);color:var(--ink)}
+.box{background:#15253a;border-color:var(--line)}
+#code{background:#0b1524;color:#e8eef6;border-color:#2a3f5c}
+#code::placeholder{color:#4a5f7c}
+#code:focus{border-color:#2196f3}
+button{background:#2196f3}
+.err{color:#f28b82}
+#msg .hint,#qrmsg .hint{background:rgba(100,181,246,.14)}
+/* the QR code keeps a white card around it, so cameras can read it */
+#qr svg,#qr img{background:#fff;border-radius:12px;padding:8px;box-sizing:content-box}
+.bar nav a.cta:hover{color:#0e1a2b}
 </style></head><body>
-<header class="bar"><div class="bar-in">
+<header class="bar dark"><div class="bar-in">
   <a class="brand" href="index.html"><img src="favicon.svg" alt="">InkBeam</a>
   <nav aria-label="Main"><a class="cta" href="connect.html" aria-current="page">Connect a screen</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
 </div></header>
