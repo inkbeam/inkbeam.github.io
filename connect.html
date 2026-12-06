@@ -80,12 +80,19 @@ try {
     document.getElementById("again").style.display = "block";
   }
 } catch (e) {}
+const SHORT = /^[2-9ABCDEFGHJKMNPQRSTVWXYZ]{3}$/;
+// The third character of a short code connects by itself (no Connect button needed). A short pause first, so someone
+// typing the longer no-internet code (8+ characters) can keep going without it firing.
+let autoGo = 0;
 inp.addEventListener("input", () => {
   const c = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
   inp.value = c.length <= 3 ? c : (c.match(/.{1,4}/g)?.join("-") ?? "");   // short codes stay as typed; long ones get a dash
   msg.textContent = ""; msg.className = "";
+  clearTimeout(autoGo);
+  if (SHORT.test(c)) autoGo = setTimeout(() => {
+    if (inp.value.toUpperCase().replace(/[^0-9A-Z]/g, "") === c) go(c);
+  }, 450);
 });
-const SHORT = /^[2-9ABCDEFGHJKMNPQRSTVWXYZ]{3}$/;
 // 3-character code: the phone put its address under it in Realtime Database (needs internet; good for 10 minutes)
 async function goShort(c) {
   msg.className = ""; msg.textContent = "Looking up the code…";
