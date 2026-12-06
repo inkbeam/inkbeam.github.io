@@ -12,6 +12,7 @@ button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border
 #msg,#qrmsg{min-height:1.6em;margin-top:12px}.err{color:#c5221f}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
 #qr{display:flex;justify-content:center;margin:8px 0}#qr img,#qr svg{width:230px;height:230px;image-rendering:pixelated}
+#msg .hint,#qrmsg .hint{display:block;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(59,91,219,.12);color:inherit;font-size:15px;line-height:1.4}
 </style></head><body>
 <header class="bar"><div class="bar-in">
   <a class="brand" href="index.html"><img src="favicon.svg" alt="">InkBeam</a>
@@ -93,11 +94,9 @@ async function goShort(c) {
     const d = r.ok ? await r.json() : null;
     const u = d && d.u;
     if (typeof u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(u)) {
-      // used: take it off the database now instead of leaving it there for 10 minutes
-      fetch(DB + "/c/" + c + ".json", { method: "DELETE", keepalive: true }).catch(() => {});
-      msg.innerHTML = 'Opening… If nothing happens, <a href="' + u + '">tap here</a>.';
-      remember(u);
-      location.href = u;
+      // The code is NOT deleted here: if the phone can't be reached on the first try, typing the same code again must
+      // still work. The phone takes it off as soon as it allows this computer (or it expires after 10 minutes).
+      opening(u);
       return;
     }
     msg.className = "err"; msg.textContent = "That code isn't active. Codes last 10 minutes: check the one on your phone now.";
@@ -113,7 +112,15 @@ function go(raw) {
   }
   const url = decode(raw);
   if (!url) { msg.className = "err"; msg.textContent = "That code doesn't look right. Check it in the Monitor panel on your phone."; return; }
-  msg.innerHTML = 'Opening… If nothing happens, <a href="' + url + '">tap here</a>.';
+  opening(url);
+}
+// Shown before leaving for the phone, and still here if the person comes back with Back after
+// "This site can't be reached" (usually InkBeam was closed or the phone went to sleep).
+function opening(url) {
+  msg.className = "";
+  msg.innerHTML = 'Opening… If nothing happens, <a href="' + url + '">click here</a>.' +
+    '<span class="hint"><b>Saw "This site can\'t be reached"?</b> Open InkBeam on your phone and keep it open, ' +
+    'check both are on the same Wi-Fi, then come back and click Connect again.</span>';
   remember(url);
   location.href = url;
 }
@@ -124,6 +131,7 @@ if (pre) { inp.value = pre; inp.dispatchEvent(new Event("input")); go(pre); }
 
 // ---- scan to connect: one-time session in Firebase Realtime Database (REST + live stream, no SDK)
 const qrmsg = document.getElementById("qrmsg");
+let sessES = null, sessTimer = 0;   // the QR code's live session (declared before startSession() first runs)
 if (params.get("s")) {
   // opened on a phone by its camera without InkBeam installed (InkBeam normally opens this link itself)
   // a button tap can always hand the link to the app (Chrome "intent:" link), even before Android has verified inkbeam.app
@@ -136,7 +144,11 @@ if (params.get("s")) {
              : '<p class="muted">Open this on your Android phone, or scan the code on your computer with InkBeam\'s Scan button.</p>') +
     '</div>';
 } else startSession();
+// Back from the phone's page (e.g. after "This site can't be reached"): that QR was used up, so show a fresh one
+window.addEventListener("pageshow", e => { if (e.persisted && !params.get("s")) startSession(); });
 function startSession() {
+  if (sessES) { try { sessES.close(); } catch (e) {} sessES = null; }
+  clearTimeout(sessTimer);
   const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
   const rnd = crypto.getRandomValues(new Uint8Array(24));
   const sid = Array.from(rnd, b => abc[b % abc.length]).join("");
@@ -146,14 +158,15 @@ function startSession() {
     document.getElementById("qr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
   } catch (e) { document.getElementById("qr").textContent = "QR code couldn't load. Use the code instead."; return; }
   let es;
-  try { es = new EventSource(DB + "/s/" + sid + ".json"); } catch (e) { return; }
+  try { es = new EventSource(DB + "/s/" + sid + ".json"); sessES = es; } catch (e) { return; }
   const onData = ev => {
     let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
     const v = d && d.data, u = v && (v.u || (d.path === "/u" ? v : null));
     if (typeof u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(u)) {
       es.close();
       fetch(DB + "/s/" + sid + ".json", { method: "DELETE", keepalive: true }).catch(() => {});
-      qrmsg.innerHTML = 'Connected! Opening… If nothing happens, <a href="' + u + '">click here</a>.';
+      qrmsg.innerHTML = 'Connected! Opening… If nothing happens, <a href="' + u + '">click here</a>.' +
+        '<span class="hint"><b>Saw "This site can\'t be reached"?</b> Keep InkBeam open on your phone, then come back and scan again.</span>';
       remember(u);
       location.href = u;
     }
@@ -161,7 +174,7 @@ function startSession() {
   es.addEventListener("put", onData); es.addEventListener("patch", onData);
   es.onerror = () => { qrmsg.className = "muted"; qrmsg.textContent = "Waiting for your phone… (no internet? type the code instead)"; };
   // a fresh code every 10 minutes so an old screenshot of it can't be reused
-  setTimeout(() => { es.close(); startSession(); }, 10 * 60 * 1000);
+  sessTimer = setTimeout(() => { es.close(); startSession(); }, 10 * 60 * 1000);
 }
 </script>
 </main>
