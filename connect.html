@@ -25,6 +25,16 @@ button{background:#2196f3}
 /* the QR code keeps a white card around it, so cameras can read it */
 #qr svg,#qr img{background:#fff;border-radius:12px;padding:8px;box-sizing:content-box}
 .bar nav a.cta:hover{color:#0e1a2b}
+/* over the internet (cloud relay): the monitor page fills the window */
+#rv{position:fixed;inset:0;z-index:50;background:#0e1a2b}
+#rv iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#rvmsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#0e1a2b;color:#e8eef6}
+#rvmsg b{font-size:1.6rem}#rvmsg span{color:#8fa6c2;max-width:520px;line-height:1.45}
+#rvbadge{position:absolute;right:54px;bottom:16px;z-index:3;font:600 13px system-ui,sans-serif;color:#fff;background:rgba(21,37,58,.85);border:1px solid #2a3f5c;
+  border-radius:999px;padding:6px 12px;cursor:pointer;opacity:.55;transition:opacity .2s}
+#rvbadge:hover,#rvbadge.open{opacity:1}
+#rvbadge small{display:none;font-weight:400;color:#c9d6e6;margin-top:4px;max-width:260px;white-space:normal}
+#rvbadge.open small{display:block}
 </style></head><body>
 <header class="bar dark"><div class="bar-in">
   <a class="brand" href="index.html"><img src="favicon.svg" alt="">InkBeam</a>
@@ -55,7 +65,13 @@ button{background:#2196f3}
   </div>
 </div>
 <p class="muted" style="margin-top:24px">This computer and the phone must be on the same Wi-Fi (or the computer connected to the phone's hotspot). Scanning, or typing the 3-character code, passes your phone's local network address through Google Firebase; it's deleted as soon as this page reads it (a 3-character code expires after 10 minutes anyway). Typing the longer code sends nothing anywhere. Either way, your phone asks you to allow this computer before it shows anything.</p>
+<div id="rv" hidden>
+  <iframe id="rvf" title="InkBeam monitor" allow="fullscreen; screen-wake-lock"></iframe>
+  <div id="rvbadge" hidden role="button" tabindex="0"></div>
+  <div id="rvmsg"><b id="rvt"></b><span id="rvm"></span><button id="rvb" type="button" hidden></button></div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="relay.js"></script>
 <script>
 const DB = "https://inkbeam-c91fa-default-rtdb.firebaseio.com";
 // Keep in step with ConnectCode.kt in the app (same alphabet and bit layout).
@@ -92,6 +108,17 @@ try {
     document.getElementById("again").style.display = "block";
   }
 } catch (e) {}
+try {
+  const rr = JSON.parse(localStorage.getItem("inkbeam-relay") || "null");
+  if (rr && parseX(rr.x)) {
+    document.getElementById("again").style.display = "block";
+    document.getElementById("againlink").addEventListener("click", e => {
+      e.preventDefault();
+      let last = ""; try { last = localStorage.getItem("inkbeam-lastUrl") || ""; } catch (_) {}
+      connectWith(/^http:\/\/[0-9.]+:[0-9]+\/$/.test(last) ? last : "", rr.x);
+    });
+  }
+} catch (e) {}
 const SHORT = /^[2-9ABCDEFGHJKMNPQRSTVWXYZ]{3}$/;
 // The third character of a short code connects by itself (no Connect button needed). A short pause first, so someone
 // typing the longer no-internet code (8+ characters) can keep going without it firing.
@@ -111,11 +138,11 @@ async function goShort(c) {
   try {
     const r = await fetch(DB + "/c/" + c + ".json", { cache: "no-store" });
     const d = r.ok ? await r.json() : null;
-    const u = d && d.u;
-    if (typeof u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(u)) {
+    const u = d && typeof d.u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(d.u) ? d.u : "";
+    if (u || parseX(d && d.x)) {
       // The code is NOT deleted here: if the phone can't be reached on the first try, typing the same code again must
       // still work. The phone takes it off as soon as it allows this computer (or it expires after 10 minutes).
-      opening(u);
+      connectWith(u, d.x);
       return;
     }
     msg.className = "err"; msg.textContent = "That code isn't active. Codes last 10 minutes: check the one on your phone now.";
@@ -180,14 +207,13 @@ function startSession() {
   try { es = new EventSource(DB + "/s/" + sid + ".json"); sessES = es; } catch (e) { return; }
   const onData = ev => {
     let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
-    const v = d && d.data, u = v && (v.u || (d.path === "/u" ? v : null));
-    if (typeof u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(u)) {
+    const v = d && d.data;
+    const u = v && typeof v.u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(v.u) ? v.u : "";
+    if (u || parseX(v && v.x)) {
       es.close();
       fetch(DB + "/s/" + sid + ".json", { method: "DELETE", keepalive: true }).catch(() => {});
-      qrmsg.innerHTML = 'Connected! Opening… If nothing happens, <a href="' + u + '">click here</a>.' +
-        '<span class="hint"><b>Saw "This site can\'t be reached"?</b> Keep InkBeam open on your phone, then come back and scan again.</span>';
-      remember(u);
-      location.href = u;
+      qrmsg.textContent = "Connected! Opening…";
+      connectWith(u, v.x);
     }
   };
   es.addEventListener("put", onData); es.addEventListener("patch", onData);
@@ -195,6 +221,166 @@ function startSession() {
   // a fresh code every 10 minutes so an old screenshot of it can't be reused
   sessTimer = setTimeout(() => { es.close(); startSession(); }, 10 * 60 * 1000);
 }
+
+// ---- Over the internet (cloud relay), when this computer can't reach the phone on the local network: school Wi-Fi
+// that keeps devices apart, a wired classroom PC, or the phone on mobile data. Everything is end-to-end encrypted
+// (relay.js). The phone's own monitor page comes over the link and runs here in a frame.
+// (a test relay can be given on this computer only: localhost/connect.html?relay=http://127.0.0.1:8787)
+const RELAY_HTTP = (location.hostname === "localhost" && new URLSearchParams(location.search).get("relay")) || "https://relay.inkbeam.app";
+// "<room>.<phone's public key>.<its scrambled public address>.<d|r>.<monitor code>", written by the phone (relayField)
+function parseX(x) {
+  const m = typeof x === "string" && /^([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{60,160})\.([0-9a-f]{0,16})\.([dr])\.([0-9]{6})$/.exec(x);
+  return m ? { room: m[1], pk: m[2], ip: m[3], hint: m[4], code: m[5], raw: x } : null;
+}
+async function myIp() {
+  try {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 1500);
+    const r = await fetch(RELAY_HTTP + "/whoami", { cache: "no-store", signal: c.signal });
+    clearTimeout(t);
+    return (await r.json()).ip || "";
+  } catch (e) { return ""; }
+}
+/** From a code, a QR or Reconnect: [u] the phone's local address ("" if it has none), [x] its relay details ("" if none). */
+async function connectWith(u, x) {
+  const r = parseX(x);
+  if (!r) { if (u) opening(u); return; }
+  try { localStorage.setItem("inkbeam-relay", JSON.stringify({ x: r.raw })); } catch (e) {}
+  if (!u || r.hint === "r") { startRelay(r, false); return; }   // no local address, or the phone knows this network keeps devices apart
+  // tried this phone directly in the last 3 minutes and ended up back here: that try failed (Chrome showed
+  // "can't be reached"), so don't make the person see that page twice
+  try {
+    const p = JSON.parse(localStorage.getItem("ib-direct") || "null");
+    if (p && p.room === r.room && Date.now() - p.t < 180000) { localStorage.removeItem("ib-direct"); startRelay(r, true); return; }
+  } catch (e) {}
+  msg.className = "";
+  msg.innerHTML = 'Connecting…<span class="hint"><b>See "This site can\'t be reached"?</b> Press Back: it connects over the internet instead.</span>';
+  const mine = await myIp();
+  if (mine && r.ip && mine !== r.ip) { startRelay(r, false); return; }   // on different networks: direct can't work
+  tryDirect(u, r);
+}
+// The phone directly, for up to 2 seconds (on a normal network it answers in well under one). If this page is still
+// here after that, nothing answered: this page loads itself again, which cancels the waiting attempt (window.stop()
+// doesn't reliably), and goes over the internet. No "can't be reached" page, no 20-second wait.
+function tryDirect(u, r) {
+  try { sessionStorage.setItem("ib-try", JSON.stringify({ x: r.raw, t: Date.now() })); } catch (e) {}
+  try { localStorage.setItem("ib-direct", JSON.stringify({ room: r.room, t: Date.now() })); } catch (e) {}
+  remember(u);
+  location.href = u;
+  setTimeout(() => {
+    try { sessionStorage.setItem("ib-go", JSON.stringify({ x: r.raw, df: true })); } catch (e) {}
+    location.replace(location.href.split("#")[0]);
+  }, 2000);
+}
+// …and here it is again, loaded by the line above: straight to the internet connection
+try {
+  const go = JSON.parse(sessionStorage.getItem("ib-go") || "null");
+  sessionStorage.removeItem("ib-go");
+  const r = go && parseX(go.x);
+  if (r) setTimeout(() => startRelay(r, !!go.df), 0);
+} catch (e) {}
+// Back here from a "can't be reached" page (the direct try failed fast): go over the internet straight away
+window.addEventListener("pageshow", e => {
+  let t = null;
+  try { t = JSON.parse(sessionStorage.getItem("ib-try") || "null"); } catch (_) {}
+  const nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+  if (t && Date.now() - t.t < 60000 && (e.persisted || (nav && nav.type === "back_forward"))) {
+    const r = parseX(t.x);
+    if (r) startRelay(r, true);
+  }
+});
+
+let relay = null, pageLoaded = false;
+const rvf = document.getElementById("rvf"), rvmsg = document.getElementById("rvmsg"), badge = document.getElementById("rvbadge");
+function relayMsg(title, text, button, act) {
+  rvmsg.style.display = "flex";
+  document.getElementById("rvt").textContent = title;
+  document.getElementById("rvm").textContent = text || "";
+  const b = document.getElementById("rvb");
+  b.hidden = !button; b.textContent = button || ""; b.onclick = act || null;
+}
+const backToCodes = () => { location.replace("connect.html"); };
+/** "ib" (monitor code) and "ibd" (device token) for this phone, as cookies would be on the local network. */
+function cookieStore(room) {
+  const k = n => "ib." + room + "." + n;
+  return {
+    get(n) { try { return sessionStorage.getItem(k(n)) || localStorage.getItem(k(n)) || ""; } catch (e) { return ""; } },
+    set(n, v, keep) {
+      try {
+        sessionStorage.removeItem(k(n)); localStorage.removeItem(k(n));
+        if (v) (keep ? localStorage : sessionStorage).setItem(k(n), v);
+      } catch (e) {}
+    },
+  };
+}
+function startRelay(r, df) {
+  if (relay) return;
+  try { sessionStorage.removeItem("ib-try"); } catch (e) {}
+  if (sessES) { try { sessES.close(); } catch (e) {} sessES = null; }
+  clearTimeout(sessTimer);
+  document.title = "InkBeam monitor";
+  document.getElementById("rv").hidden = false;
+  relayMsg("Connecting over the internet…", "Keep InkBeam open on your phone.");
+  const store = cookieStore(r.room);
+  relay = new InkRelay({
+    base: RELAY_HTTP.replace(/^http/, "ws"), room: r.room, pk: r.pk, code: r.code, df,
+    device: () => store.get("ibd"),
+    onState: s => relayState(s),
+    onQuota: (left, run) => { quota = { left, run, at: Date.now() }; drawBadge(); },
+  });
+  const urls = new Map();
+  window.IB_RELAY = {
+    socket: () => relay.socket(),
+    get: p => relay.get(p),
+    // pictures and fonts: fetched once over the link, then kept as a local address while this page is open
+    url: p => {
+      if (!urls.has(p)) {
+        const pr = relay.get(p).then(f => URL.createObjectURL(f.blob));
+        pr.catch(() => urls.delete(p));
+        urls.set(p, pr);
+      }
+      return urls.get(p);
+    },
+    reload: () => { if (relay.stopped) relay.start(); pageLoaded = false; loadPage(); },
+    setCookie: (n, v, keep) => store.set(n, v, keep),
+    getCookie: n => store.get(n),
+  };
+  relay.start();
+}
+function relayState(s) {
+  if (s === "open") { if (!pageLoaded) loadPage(); }
+  else if (s === "waiting") { if (!pageLoaded) relayMsg("Waiting for your phone…", "Open InkBeam on your phone and keep it open."); }
+  else if (s === "connecting") { if (!pageLoaded) relayMsg("Connecting over the internet…", "Keep InkBeam open on your phone."); }
+  else if (s === "bad") {
+    try { localStorage.removeItem("inkbeam-relay"); } catch (e) {}
+    relayMsg("That code is old", "Type the code your phone shows now.", "Type a new code", backToCodes);
+  }
+  else if (s === "limit") relayMsg("Free internet minutes used up",
+    "Connect this computer to the same Wi-Fi as your phone (or its hotspot), which is always unlimited. Or get InkBeam Pro for unlimited internet connections.",
+    "Back", backToCodes);
+}
+let loading = false;
+function loadPage() {
+  if (loading || pageLoaded) return;
+  loading = true;
+  relay.get("/page").then(f => f.blob.text()).then(html => {
+    loading = false; pageLoaded = true;
+    rvf.onload = () => { try { rvf.focus(); } catch (e) {} };
+    rvf.srcdoc = html;
+    rvmsg.style.display = "none";
+  }).catch(() => { loading = false; setTimeout(() => { if (relay && relay.state === "open") loadPage(); }, 2000); });
+}
+// "Internet · 24 min free" for InkBeam Free, "Internet" for Pro. Tap for what it means.
+let quota = null;
+function drawBadge() {
+  if (!quota) { badge.hidden = true; return; }
+  badge.hidden = false;
+  if (quota.left < 0) { badge.innerHTML = "Internet<small>Connected over the internet. Encrypted, nothing is stored.</small>"; return; }
+  const left = Math.max(0, quota.left - (quota.run ? (Date.now() - quota.at) / 1000 : 0));
+  badge.innerHTML = "Internet · " + Math.ceil(left / 60) + " min free" +
+    "<small>Free includes 30 minutes over the internet. Wi-Fi, hotspot and USB are always unlimited.</small>";
+}
+badge.addEventListener("click", () => badge.classList.toggle("open"));
+setInterval(drawBadge, 15000);
 </script>
 </main>
 <footer class="foot"><div class="foot-in">
