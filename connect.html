@@ -33,6 +33,8 @@ button{background:#2196f3}
 #rvbadge{position:absolute;right:54px;bottom:16px;z-index:3;font:600 13px system-ui,sans-serif;color:#fff;background:rgba(21,37,58,.85);border:1px solid #2a3f5c;
   border-radius:999px;padding:6px 12px;cursor:pointer;opacity:.55;transition:opacity .2s}
 #rvbadge:hover,#rvbadge.open{opacity:1}
+#rvbadge.warn{background:#e67700;border-color:#ffa94d;opacity:1}   /* under 5 minutes left */
+#rvbadge.last{background:#d32f2f;border-color:#ff8a80;opacity:1;font-variant-numeric:tabular-nums}   /* last minute: seconds */
 #rvbadge small{display:none;font-weight:400;color:#c9d6e6;margin-top:4px;max-width:260px;white-space:normal}
 #rvbadge.open small{display:block}
 </style></head><body>
@@ -376,11 +378,14 @@ function drawBadge() {
   badge.hidden = false;
   if (quota.left < 0) { badge.innerHTML = "Internet<small>Connected over the internet. Encrypted, nothing is stored.</small>"; return; }
   const left = Math.max(0, quota.left - (quota.run ? (Date.now() - quota.at) / 1000 : 0));
-  badge.innerHTML = "Internet · " + Math.ceil(left / 60) + " min free" +
+  badge.classList.toggle("warn", left < 300 && left >= 60);
+  badge.classList.toggle("last", left < 60);
+  const s = Math.ceil(left);
+  badge.innerHTML = "Internet · " + (left < 60 ? "0:" + String(s).padStart(2, "0") : Math.ceil(left / 60) + " min") + " free" +
     "<small>Free includes 30 minutes over the internet. Wi-Fi, hotspot and USB are always unlimited.</small>";
 }
 badge.addEventListener("click", () => badge.classList.toggle("open"));
-setInterval(drawBadge, 15000);
+setInterval(drawBadge, 1000);   // whole minutes most of the time; seconds in the last one
 </script>
 </main>
 <footer class="foot"><div class="foot-in">
