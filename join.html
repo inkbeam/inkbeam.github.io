@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Join the board · InkBeam</title><meta name="theme-color" content="#0e1a2b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- inkbeam.app/join (Class mode): the join page is the connect page in join mode; a code in the link (#K7QM) comes along -->
+<script>
+(function () {
+  var c = (location.hash || "").replace(/^#/, "").replace(/^join=/, "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 4);
+  location.replace("connect.html#join=" + c);
+})();
+</script>
+</head><body style="background:#0e1a2b;color:#e8eef6;font:18px system-ui,sans-serif;text-align:center;padding:40px">
+<a href="connect.html#join=" style="color:#64b5f6">Join the board</a>
+</body></html>

@@ -35,6 +35,10 @@ button{background:#2196f3}
 #rvbadge:hover,#rvbadge.open{opacity:1}
 #rvbadge.warn{background:#e67700;border-color:#ffa94d;opacity:1}   /* under 5 minutes left */
 #rvbadge.last{background:#d32f2f;border-color:#ff8a80;opacity:1;font-variant-numeric:tabular-nums}   /* last minute: seconds */
+.jin{display:block;margin:0 auto 12px;width:100%;max-width:340px;box-sizing:border-box;font:600 1.3rem var(--sans);padding:12px;border:2px solid #2a3f5c;border-radius:12px;background:#0b1524;color:#e8eef6;text-align:center}
+.jin.code{font:600 2.2rem ui-monospace,Consolas,monospace;letter-spacing:.2em;text-transform:uppercase}
+.jin:focus{outline:none;border-color:#2196f3}.jin::placeholder{color:#4a5f7c;opacity:1}
+#jmsg{min-height:1.6em;margin-top:12px}
 #rvbadge small{display:none;font-weight:400;color:#c9d6e6;margin-top:4px;max-width:260px;white-space:normal}
 #rvbadge.open small{display:block}
 </style></head><body>
@@ -66,7 +70,18 @@ button{background:#2196f3}
     <div id="msg"></div>
   </div>
 </div>
-<p class="muted" style="margin-top:24px">This computer and the phone must be on the same Wi-Fi (or the computer connected to the phone's hotspot). Scanning, or typing the 3-character code, passes your phone's local network address through Google Firebase; it's deleted as soon as this page reads it (a 3-character code expires after 10 minutes anyway). Typing the longer code sends nothing anywhere. Either way, your phone asks you to allow this computer before it shows anything.</p>
+<div id="joinbox" class="box" style="display:none;max-width:520px;margin-left:auto;margin-right:auto">
+  <h2 style="margin-top:0">Join your class's board</h2>
+  <p class="muted">Type your name and the 4-character code shown on the big screen.</p>
+  <form id="jf" autocomplete="off">
+    <input id="jname" class="jin" placeholder="Your name" maxlength="24" spellcheck="false" autocapitalize="words" aria-label="Your name">
+    <input id="jcode" class="jin code" placeholder="K7QM" maxlength="4" spellcheck="false" autocapitalize="characters" aria-label="Join code">
+    <br><button type="submit">Join</button>
+  </form>
+  <div id="jmsg"></div>
+  <p class="muted" style="margin-top:18px;font-size:15px">You'll see what's on the big screen. When you want to write on it, tap <b>Raise hand</b> and wait for your teacher. Got InkBeam on an Android tablet? Tap ⋮ → <b>Join a board</b> there instead.</p>
+</div>
+<p id="note" class="muted" style="margin-top:24px">This computer and the phone must be on the same Wi-Fi (or the computer connected to the phone's hotspot). Scanning, or typing the 3-character code, passes your phone's local network address through Google Firebase; it's deleted as soon as this page reads it (a 3-character code expires after 10 minutes anyway). Typing the longer code sends nothing anywhere. Either way, your phone asks you to allow this computer before it shows anything.</p>
 <div id="rv" hidden>
   <iframe id="rvf" title="InkBeam monitor" allow="fullscreen; screen-wake-lock"></iframe>
   <div id="rvbadge" hidden role="button" tabindex="0"></div>
@@ -76,6 +91,17 @@ button{background:#2196f3}
 <script src="relay.js"></script>
 <script>
 const DB = "https://inkbeam-c91fa-default-rtdb.firebaseio.com";
+// ---- Class mode: a student joining a class's board (inkbeam.app/join, a join QR, or InkBeam's Join a board, which
+// opens this page with #join=K7QM&n=Name&app=1). The 4-character code holds the teacher's phone address, its internet
+// details and the class key; the board then opens in student mode (see the monitor page).
+const jparams = new URLSearchParams((location.hash || location.search).replace(/^[#?]/, ""));
+const APP = jparams.get("app") === "1";
+let JOIN = null;   // {j: class key, n: name, app} once a join code was looked up
+const JOIN_MODE = jparams.has("join");
+const JCODE = /^[2-9ABCDEFGHJKMNPQRSTVWXYZ]{4}$/;
+const outMsg = () => JOIN || JOIN_MODE ? document.getElementById("jmsg") : document.getElementById("msg");
+/** The phone's address with what a student's board needs (in the #, so it never reaches the network). */
+function studentUrl(u) { return u + "#j=" + JOIN.j + "&n=" + encodeURIComponent(JOIN.n || "") + (JOIN.app ? "&app=1" : ""); }
 // Keep in step with ConnectCode.kt in the app (same alphabet and bit layout).
 const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 function decode(raw) {
@@ -165,6 +191,7 @@ function go(raw) {
 // Shown before leaving for the phone, and still here if the person comes back with Back after
 // "This site can't be reached" (usually InkBeam was closed or the phone went to sleep).
 function opening(url) {
+  if (JOIN) { url = studentUrl(url); outMsg().className = ""; outMsg().textContent = "Joining…"; location.href = url; return; }
   msg.className = "";
   msg.innerHTML = 'Opening… If nothing happens, <a href="' + url + '">click here</a>.' +
     '<span class="hint"><b>Saw "This site can\'t be reached"?</b> Open InkBeam on your phone and keep it open, ' +
@@ -191,7 +218,7 @@ if (params.get("s")) {
     (android ? '<a href="' + intent + '"><button type="button">Open in InkBeam</button></a><p class="muted" style="margin-top:14px">Don\'t have it yet? The button takes you to Google Play.</p>'
              : '<p class="muted">Open this on your Android phone, or scan the code on your computer with InkBeam\'s Scan button.</p>') +
     '</div>';
-} else startSession();
+} else if (!JOIN_MODE) startSession();
 // Back from the phone's page (e.g. after "This site can't be reached"): that QR was used up, so show a fresh one
 window.addEventListener("pageshow", e => { if (e.persisted && !params.get("s")) startSession(); });
 function startSession() {
@@ -246,7 +273,7 @@ async function myIp() {
 async function connectWith(u, x) {
   const r = parseX(x);
   if (!r) { if (u) opening(u); return; }
-  try { localStorage.setItem("inkbeam-relay", JSON.stringify({ x: r.raw })); } catch (e) {}
+  if (!JOIN) try { localStorage.setItem("inkbeam-relay", JSON.stringify({ x: r.raw })); } catch (e) {}
   if (!u || r.hint === "r") { startRelay(r, false); return; }   // no local address, or the phone knows this network keeps devices apart
   // tried this phone directly in the last 3 minutes and ended up back here: that try failed (Chrome showed
   // "can't be reached"), so don't make the person see that page twice
@@ -254,8 +281,8 @@ async function connectWith(u, x) {
     const p = JSON.parse(localStorage.getItem("ib-direct") || "null");
     if (p && p.room === r.room && Date.now() - p.t < 180000) { localStorage.removeItem("ib-direct"); startRelay(r, true); return; }
   } catch (e) {}
-  msg.className = "";
-  msg.innerHTML = 'Connecting…<span class="hint"><b>See "This site can\'t be reached"?</b> Press Back: it connects over the internet instead.</span>';
+  outMsg().className = "";
+  outMsg().innerHTML = 'Connecting…<span class="hint"><b>See "This site can\'t be reached"?</b> Press Back: it connects over the internet instead.</span>';
   const mine = await myIp();
   if (mine && r.ip && mine !== r.ip) { startRelay(r, false); return; }   // on different networks: direct can't work
   tryDirect(u, r);
@@ -264,12 +291,12 @@ async function connectWith(u, x) {
 // here after that, nothing answered: this page loads itself again, which cancels the waiting attempt (window.stop()
 // doesn't reliably), and goes over the internet. No "can't be reached" page, no 20-second wait.
 function tryDirect(u, r) {
-  try { sessionStorage.setItem("ib-try", JSON.stringify({ x: r.raw, t: Date.now() })); } catch (e) {}
+  try { sessionStorage.setItem("ib-try", JSON.stringify({ x: r.raw, t: Date.now(), join: JOIN })); } catch (e) {}
   try { localStorage.setItem("ib-direct", JSON.stringify({ room: r.room, t: Date.now() })); } catch (e) {}
-  remember(u);
-  location.href = u;
+  if (JOIN) location.href = studentUrl(u);
+  else { remember(u); location.href = u; }
   setTimeout(() => {
-    try { sessionStorage.setItem("ib-go", JSON.stringify({ x: r.raw, df: true })); } catch (e) {}
+    try { sessionStorage.setItem("ib-go", JSON.stringify({ x: r.raw, df: true, join: JOIN })); } catch (e) {}
     location.replace(location.href.split("#")[0]);
   }, 2000);
 }
@@ -278,6 +305,7 @@ try {
   const go = JSON.parse(sessionStorage.getItem("ib-go") || "null");
   sessionStorage.removeItem("ib-go");
   const r = go && parseX(go.x);
+  if (go && go.join && /^[A-Za-z0-9]{16}$/.test(go.join.j || "")) JOIN = go.join;   // a student joining: still a student over the internet
   if (r) setTimeout(() => startRelay(r, !!go.df), 0);
 } catch (e) {}
 // Back here from a "can't be reached" page (the direct try failed fast): go over the internet straight away
@@ -286,10 +314,56 @@ window.addEventListener("pageshow", e => {
   try { t = JSON.parse(sessionStorage.getItem("ib-try") || "null"); } catch (_) {}
   const nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
   if (t && Date.now() - t.t < 60000 && (e.persisted || (nav && nav.type === "back_forward"))) {
+    if (t.join && /^[A-Za-z0-9]{16}$/.test(t.join.j || "")) JOIN = t.join;
     const r = parseX(t.x);
     if (r) startRelay(r, true);
   }
 });
+
+// the join box (shown for inkbeam.app/join and #join=)
+async function joinGo(code, name) {
+  const jmsg = document.getElementById("jmsg");
+  jmsg.className = ""; jmsg.textContent = "Looking up the code…";
+  try {
+    const r = await fetch(DB + "/k/" + code + ".json", { cache: "no-store" });
+    const d = r.ok ? await r.json() : null;
+    const u = d && typeof d.u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(d.u) ? d.u : "";
+    if (d && /^[A-Za-z0-9]{16}$/.test(d.j || "") && (u || parseX(d.x))) {
+      JOIN = { j: d.j, n: name, app: APP };
+      try { localStorage.setItem("ib-student-name", name); localStorage.setItem("ib-class", JSON.stringify({ code, t: Date.now() })); } catch (e) {}
+      jmsg.textContent = "Joining…";
+      connectWith(u, d.x);
+      return;
+    }
+    jmsg.className = "err"; jmsg.textContent = "That code isn't active. Check the code on the big screen.";
+  } catch (e) {
+    jmsg.className = "err"; jmsg.textContent = "Couldn't look up the code. Is this device on the internet?";
+  }
+}
+if (JOIN_MODE) {
+  document.title = "Join the board · InkBeam";
+  document.querySelector("main h1").textContent = "Join the board";
+  document.querySelector(".grid").style.display = "none";
+  document.getElementById("again").style.display = "none";
+  document.getElementById("note").style.display = "none";
+  document.getElementById("joinbox").style.display = "block";
+  const jn = document.getElementById("jname"), jc = document.getElementById("jcode");
+  let last = null;
+  try { jn.value = jparams.get("n") || localStorage.getItem("ib-student-name") || ""; last = JSON.parse(localStorage.getItem("ib-class") || "null"); } catch (e) {}
+  const given = (jparams.get("join") || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  jc.value = JCODE.test(given) ? given : (last && JCODE.test(last.code) && Date.now() - last.t < 4 * 3600000 ? last.code : "");
+  jc.addEventListener("input", () => { const v = jc.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 4); if (jc.value !== v) jc.value = v; });
+  document.getElementById("jf").addEventListener("submit", e => {
+    e.preventDefault();
+    const n = jn.value.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 24), c = jc.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
+    const jmsg = document.getElementById("jmsg");
+    if (!n) { jmsg.className = "err"; jmsg.textContent = "Type your name, so your teacher knows who's asking."; jn.focus(); return; }
+    if (!JCODE.test(c)) { jmsg.className = "err"; jmsg.textContent = "The code is 4 letters and numbers, on the big screen."; jc.focus(); return; }
+    joinGo(c, n);
+  });
+  if (APP && JCODE.test(given) && jn.value.trim()) joinGo(given, jn.value.trim().slice(0, 24));   // InkBeam's Join a board: straight in
+  else (jn.value ? jc : jn).focus();
+}
 
 let relay = null, pageLoaded = false;
 const rvf = document.getElementById("rvf"), rvmsg = document.getElementById("rvmsg"), badge = document.getElementById("rvbadge");
@@ -319,15 +393,15 @@ function startRelay(r, df) {
   try { sessionStorage.removeItem("ib-try"); } catch (e) {}
   if (sessES) { try { sessES.close(); } catch (e) {} sessES = null; }
   clearTimeout(sessTimer);
-  document.title = "InkBeam monitor";
+  document.title = JOIN ? "InkBeam board" : "InkBeam monitor";
   document.getElementById("rv").hidden = false;
-  relayMsg("Connecting over the internet…", "Keep InkBeam open on your phone.");
+  relayMsg(JOIN ? "Joining the board…" : "Connecting over the internet…", JOIN ? "" : "Keep InkBeam open on your phone.");
   const store = cookieStore(r.room);
   relay = new InkRelay({
     base: RELAY_HTTP.replace(/^http/, "ws"), room: r.room, pk: r.pk, code: r.code, df,
     device: () => store.get("ibd"),
     onState: s => relayState(s),
-    onQuota: (left, run) => { quota = { left, run, at: Date.now() }; drawBadge(); },
+    onQuota: (left, run) => { if (JOIN) return; quota = { left, run, at: Date.now() }; drawBadge(); },
   });
   const urls = new Map();
   window.IB_RELAY = {
@@ -345,10 +419,19 @@ function startRelay(r, df) {
     reload: () => { if (relay.stopped) relay.start(); pageLoaded = false; loadPage(); },
     setCookie: (n, v, keep) => store.set(n, v, keep),
     getCookie: n => store.get(n),
+    join: JOIN,   // a student's tablet: the board opens in student mode
+  };
+  // InkBeam's Join a board screen calls these on this page; the board itself runs in the frame
+  window.IBS = {
+    stroke: o => { try { rvf.contentWindow.IBS.stroke(o); } catch (e) {} },
+    erase: o => { try { rvf.contentWindow.IBS.erase(o); } catch (e) {} },
+    gesture: (f, cx, cy, dx, dy) => { try { rvf.contentWindow.IBS.gesture(f, cx, cy, dx, dy); } catch (e) {} },
+    gestureEnd: () => { try { rvf.contentWindow.IBS.gestureEnd(); } catch (e) {} },
   };
   relay.start();
 }
 function relayState(s) {
+  if (JOIN) { joinRelayState(s); return; }
   if (s === "open") { if (!pageLoaded) loadPage(); }
   else if (s === "waiting") { if (!pageLoaded) relayMsg("Waiting for your phone…", "Open InkBeam on your phone and keep it open."); }
   else if (s === "connecting") { if (!pageLoaded) relayMsg("Connecting over the internet…", "Keep InkBeam open on your phone."); }
@@ -359,6 +442,13 @@ function relayState(s) {
   else if (s === "limit") relayMsg("Free internet minutes used up",
     "Connect this computer to the same Wi-Fi as your phone (or its hotspot), which is always unlimited. Or get InkBeam Pro for unlimited internet connections.",
     "Back", backToCodes);
+}
+function joinRelayState(s) {
+  if (s === "open") { if (!pageLoaded) loadPage(); }
+  else if (s === "waiting") { if (!pageLoaded) relayMsg("Waiting for the board…", "Your teacher's phone isn't connected right now. It joins by itself when it is."); }
+  else if (s === "connecting") { if (!pageLoaded) relayMsg("Joining the board…", ""); }
+  else if (s === "bad") relayMsg("That join code is old", "Type the code on the big screen now.", "Type the new code", () => { location.replace("connect.html#join="); location.reload(); });
+  else if (s === "limit") relayMsg("Can't join over the internet", "Ask your teacher: their phone needs InkBeam Pro for this.", "Back", () => { location.replace("connect.html#join="); location.reload(); });
 }
 let loading = false;
 function loadPage() {
