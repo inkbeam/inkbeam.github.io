@@ -448,7 +448,7 @@ function joinRelayState(s) {
   else if (s === "waiting") { if (!pageLoaded) relayMsg("Waiting for the board…", "Your teacher's phone isn't connected right now. It joins by itself when it is."); }
   else if (s === "connecting") { if (!pageLoaded) relayMsg("Joining the board…", ""); }
   else if (s === "bad") relayMsg("That join code is old", "Type the code on the big screen now.", "Type the new code", () => { location.replace("connect.html#join="); location.reload(); });
-  else if (s === "limit") relayMsg("Can't join over the internet", "Ask your teacher: their phone needs InkBeam Pro for this.", "Back", () => { location.replace("connect.html#join="); location.reload(); });
+  else if (s === "limit") relayMsg("Can't join over the internet", "Ask your teacher: their free Class mode time may be used up.", "Back", () => { location.replace("connect.html#join="); location.reload(); });
 }
 let loading = false;
 function loadPage() {
@@ -472,7 +472,7 @@ function drawBadge() {
   badge.classList.toggle("last", left < 60);
   const s = Math.ceil(left);
   badge.innerHTML = "Internet · " + (left < 60 ? "0:" + String(s).padStart(2, "0") : Math.ceil(left / 60) + " min") + " free" +
-    "<small>Free includes 30 minutes over the internet. Wi-Fi, hotspot and USB are always unlimited.</small>";
+    "<small>Free includes 60 minutes over the internet. Wi-Fi, hotspot and USB are always unlimited.</small>";
 }
 badge.addEventListener("click", () => badge.classList.toggle("open"));
 setInterval(drawBadge, 1000);   // whole minutes most of the time; seconds in the last one

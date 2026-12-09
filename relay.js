@@ -62,8 +62,21 @@
       catch (e) { this.retry(); return; }
       ws.binaryType = "arraybuffer";
       this.ws = ws;
-      const ping = setInterval(() => { if (ws.readyState === 1) try { ws.send("ping"); } catch (_) {} }, 25000);
-      ws.onmessage = e => { if (this.ws === ws) this.chain = this.chain.then(() => this.ws === ws && this.onMessage(e.data)).catch(() => {}); };
+      // Keep-alive: the relay answers "ping" with "pong" itself, without waking the phone's room (so it costs nothing).
+      // No answer for 25 s means the link is dead (Wi-Fi dropped, laptop slept): start over. The phone doesn't send
+      // heartbeats over the relay any more, so this is how a dead link is noticed.
+      let lastIn = Date.now();
+      const ping = setInterval(() => {
+        if (ws.readyState !== 1) return;
+        if (Date.now() - lastIn > 25000) {   // (a dead link can take a minute to report closing: don't wait for it)
+          clearInterval(ping); ws.onclose = null;
+          try { ws.close(); } catch (_) {}
+          if (this.ws === ws) { this.ws = null; this.dropSocket(); this.retry(); }
+          return;
+        }
+        try { ws.send("ping"); } catch (_) {}
+      }, 10000);
+      ws.onmessage = e => { lastIn = Date.now(); if (this.ws === ws) this.chain = this.chain.then(() => this.ws === ws && this.onMessage(e.data)).catch(() => {}); };
       ws.onclose = e => {
         clearInterval(ping);
         if (this.ws !== ws) return;
