@@ -352,7 +352,10 @@ if (JOIN_MODE) {
   try { jn.value = jparams.get("n") || localStorage.getItem("ib-student-name") || ""; last = JSON.parse(localStorage.getItem("ib-class") || "null"); } catch (e) {}
   const given = (jparams.get("join") || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
   jc.value = JCODE.test(given) ? given : (last && JCODE.test(last.code) && Date.now() - last.t < 4 * 3600000 ? last.code : "");
-  jc.addEventListener("input", () => { const v = jc.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 4); if (jc.value !== v) jc.value = v; });
+  jc.addEventListener("input", () => {
+    const v = jc.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 4); if (jc.value !== v) jc.value = v;
+    if (v.length === 4) document.getElementById("jf").requestSubmit();   // the 4th character joins straight away (no Join tap)
+  });
   document.getElementById("jf").addEventListener("submit", e => {
     e.preventDefault();
     const n = jn.value.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 24), c = jc.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
