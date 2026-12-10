@@ -160,12 +160,19 @@ inp.addEventListener("input", () => {
     if (inp.value.toUpperCase().replace(/[^0-9A-Z]/g, "") === c) go(c);
   }, 450);
 });
-// 3-character code: the phone put its address under it in Realtime Database (needs internet; good for 10 minutes)
+// 3-character code: the phone put its address under it with the relay (needs internet; good for 10 minutes). Wrong
+// guesses are limited per address there. InkBeam versions before 1.1.8 put it in Realtime Database instead.
+async function lookUp(kind, c) {
+  const r = await fetch(RELAY_HTTP + "/code/" + kind + "/" + c, { cache: "no-store" });
+  if (r.status === 429) { const e = new Error("slow"); e.slow = true; throw e; }
+  return r.ok ? await r.json() : null;
+}
 async function goShort(c) {
   msg.className = ""; msg.textContent = "Looking up the code…";
   try {
-    const r = await fetch(DB + "/c/" + c + ".json", { cache: "no-store" });
-    const d = r.ok ? await r.json() : null;
+    let d = null;
+    try { d = await lookUp("c", c); } catch (e) { if (e.slow) throw e; }
+    if (!d) { const r = await fetch(DB + "/c/" + c + ".json", { cache: "no-store" }); d = r.ok ? await r.json() : null; }   // older InkBeam
     const u = d && typeof d.u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(d.u) ? d.u : "";
     if (u || parseX(d && d.x)) {
       // The code is NOT deleted here: if the phone can't be reached on the first try, typing the same code again must
@@ -175,7 +182,9 @@ async function goShort(c) {
     }
     msg.className = "err"; msg.textContent = "That code isn't active. Codes last 10 minutes: check the one on your phone now.";
   } catch (e) {
-    msg.className = "err"; msg.textContent = "No internet here? Type the longer code shown under the short one on your phone.";
+    msg.className = "err";
+    msg.textContent = e && e.slow ? "Too many codes were tried from this network. Wait a few minutes, or type the longer code shown under the short one on your phone."
+      : "No internet here? Type the longer code shown under the short one on your phone.";
   }
 }
 function go(raw) {
@@ -325,8 +334,7 @@ async function joinGo(code, name) {
   const jmsg = document.getElementById("jmsg");
   jmsg.className = ""; jmsg.textContent = "Looking up the code…";
   try {
-    const r = await fetch(DB + "/k/" + code + ".json", { cache: "no-store" });
-    const d = r.ok ? await r.json() : null;
+    const d = await lookUp("k", code);
     const u = d && typeof d.u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(d.u) ? d.u : "";
     if (d && /^[A-Za-z0-9]{16}$/.test(d.j || "") && (u || parseX(d.x))) {
       JOIN = { j: d.j, n: name, app: APP };
@@ -337,7 +345,9 @@ async function joinGo(code, name) {
     }
     jmsg.className = "err"; jmsg.textContent = "That code isn't active. Check the code on the big screen.";
   } catch (e) {
-    jmsg.className = "err"; jmsg.textContent = "Couldn't look up the code. Is this device on the internet?";
+    jmsg.className = "err";
+    jmsg.textContent = e && e.slow ? "Too many wrong codes were tried from this network. Wait a few minutes, then type the code on the big screen."
+      : "Couldn't look up the code. Is this device on the internet?";
   }
 }
 if (JOIN_MODE) {
@@ -424,13 +434,8 @@ function startRelay(r, df) {
     getCookie: n => store.get(n),
     join: JOIN,   // a student's tablet: the board opens in student mode
   };
-  // InkBeam's Join a board screen calls these on this page; the board itself runs in the frame
-  window.IBS = {
-    stroke: o => { try { rvf.contentWindow.IBS.stroke(o); } catch (e) {} },
-    erase: o => { try { rvf.contentWindow.IBS.erase(o); } catch (e) {} },
-    gesture: (f, cx, cy, dx, dy) => { try { rvf.contentWindow.IBS.gesture(f, cx, cy, dx, dy); } catch (e) {} },
-    gestureEnd: () => { try { rvf.contentWindow.IBS.gestureEnd(); } catch (e) {} },
-  };
+  // InkBeam's Join a board screen calls these on this page; the board itself runs in the frame, reached through the bridge
+  window.IBS = new Proxy({}, { get: (_, fn) => (...args) => { if (bridge && typeof fn === "string") try { bridge.postMessage({ ev: "ibs", fn, args }); } catch (e) {} } });
   relay.start();
 }
 function relayState(s) {
@@ -442,6 +447,7 @@ function relayState(s) {
     try { localStorage.removeItem("inkbeam-relay"); } catch (e) {}
     relayMsg("That code is old", "Type the code your phone shows now.", "Type a new code", backToCodes);
   }
+  else if (s === "noclass") relayMsg("Class mode isn't on", "This phone can't take students right now.", "Back", backToCodes);
   else if (s === "limit") relayMsg("Free internet minutes used up",
     "Connect this computer to the same Wi-Fi as your phone (or its hotspot), which is always unlimited. Or get InkBeam Pro for unlimited internet connections.",
     "Back", backToCodes);
@@ -452,6 +458,43 @@ function joinRelayState(s) {
   else if (s === "connecting") { if (!pageLoaded) relayMsg("Joining the board…", ""); }
   else if (s === "bad") relayMsg("That join code is old", "Type the code on the big screen now.", "Type the new code", () => { location.replace("connect.html#join="); location.reload(); });
   else if (s === "limit") relayMsg("Can't join over the internet", "Ask your teacher: their free Class mode time may be used up.", "Back", () => { location.replace("connect.html#join="); location.reload(); });
+  else if (s === "noclass") relayMsg("Can't join the board", "Ask your teacher: Class mode needs InkBeam Teacher, and the free trial time may be used up.", "Back", () => { location.replace("connect.html#join="); location.reload(); });
+}
+// ---- the phone's monitor page runs in a sandboxed frame (an origin of its own: it can't read this site's storage or
+// cookies, which hold other phones' details), and talks to this page only through a MessageChannel ("the bridge")
+let bridge = null;
+const PASS = /^(mn\.[A-Za-z0-9_.-]{1,40}|ib\.st|ib\.rk|ib\.keep)$/;   // the only storage names the page may see or set
+function passStore(st) {
+  const out = {};
+  try { for (let i = 0; i < st.length; i++) { const k = st.key(i); if (PASS.test(k)) out[k] = st.getItem(k); } } catch (e) {}
+  return out;
+}
+function openBridge(store) {
+  const ch = new MessageChannel(), port = ch.port1, socks = new Map();
+  port.onmessage = e => {
+    const m = e.data || {};
+    if (m.op === "get" && typeof m.p === "string") {
+      relay.get(m.p).then(async f => {
+        const buf = await f.blob.arrayBuffer();
+        port.postMessage({ ev: "got", id: m.id, buf, type: f.type, name: f.name }, [buf]);
+      }, err => port.postMessage({ ev: "got", id: m.id, err: String((err && err.message) || err) }));
+    } else if (m.op === "socket") {
+      const s = relay.socket();
+      socks.set(m.sid, s);
+      s.onopen = () => port.postMessage({ ev: "sock", sid: m.sid, what: "open" });
+      s.onmessage = ev => port.postMessage({ ev: "sock", sid: m.sid, what: "msg", data: ev.data });
+      s.onclose = ev => { socks.delete(m.sid); port.postMessage({ ev: "sock", sid: m.sid, what: "close", code: ev && ev.code }); };
+    } else if (m.op === "send") { const s = socks.get(m.sid); if (s) s.send(String(m.t)); }
+    else if (m.op === "close") { const s = socks.get(m.sid); socks.delete(m.sid); if (s) s.close(); }
+    else if (m.op === "cookie" && (m.n === "ib" || m.n === "ibd")) store.set(m.n, typeof m.v === "string" ? m.v.slice(0, 200) : "", !!m.keep);
+    else if (m.op === "store" && typeof m.k === "string" && PASS.test(m.k)) {
+      try {
+        const st = m.area === "session" ? sessionStorage : localStorage;
+        if (m.v === null) st.removeItem(m.k); else st.setItem(m.k, String(m.v).slice(0, 20000));
+      } catch (e) {}
+    } else if (m.op === "reload") window.IB_RELAY.reload();
+  };
+  return ch;
 }
 let loading = false;
 function loadPage() {
@@ -459,8 +502,19 @@ function loadPage() {
   loading = true;
   relay.get("/page").then(f => f.blob.text()).then(html => {
     loading = false; pageLoaded = true;
-    rvf.onload = () => { try { rvf.focus(); } catch (e) {} };
-    rvf.srcdoc = html;
+    const store = cookieStore(relay.o.room);
+    const init = { join: JOIN, cookies: { ib: store.get("ib"), ibd: store.get("ibd") }, local: passStore(localStorage), session: passStore(sessionStorage) };
+    const head = "<script>window.IB_INIT=" + JSON.stringify(init).replace(/</g, "\\u003c") + ";<\/script>";
+    rvf.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock");
+    // every load of the frame (also if the page reloads itself) gets a fresh channel
+    rvf.onload = () => {
+      const ch = openBridge(store);
+      if (bridge) try { bridge.close(); } catch (e) {}
+      bridge = ch.port1;
+      try { rvf.contentWindow.postMessage({ ib: "port" }, "*", [ch.port2]); } catch (e) {}
+      try { rvf.focus(); } catch (e) {}
+    };
+    rvf.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + head) : head + html;
     rvmsg.style.display = "none";
   }).catch(() => { loading = false; setTimeout(() => { if (relay && relay.state === "open") loadPage(); }, 2000); });
 }
