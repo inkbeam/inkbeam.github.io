@@ -213,9 +213,14 @@ const params = new URLSearchParams((location.hash || location.search).replace(/^
 const pre = params.get("c");
 if (pre) { inp.value = pre; inp.dispatchEvent(new Event("input")); go(pre); }
 
-// ---- scan to connect: one-time session in Firebase Realtime Database (REST + live stream, no SDK)
+// ---- scan to connect: a one-time session. InkBeam 1.1.8 and later put the phone's details on the relay
+// (/session/<id>, read once); older versions put them in Firebase Realtime Database (REST + live stream, no SDK).
 const qrmsg = document.getElementById("qrmsg");
-let sessES = null, sessTimer = 0;   // the QR code's live session (declared before startSession() first runs)
+let sessES = null, sessTimer = 0, sessPoll = 0;   // the QR code's live session (declared before startSession() first runs)
+function stopSession() {
+  if (sessES) { try { sessES.close(); } catch (e) {} sessES = null; }
+  clearTimeout(sessTimer); clearInterval(sessPoll);
+}
 if (params.get("s")) {
   // opened on a phone by its camera without InkBeam installed (InkBeam normally opens this link itself)
   // a button tap can always hand the link to the app (Chrome "intent:" link), even before Android has verified inkbeam.app
@@ -231,8 +236,7 @@ if (params.get("s")) {
 // Back from the phone's page (e.g. after "This site can't be reached"): that QR was used up, so show a fresh one
 window.addEventListener("pageshow", e => { if (e.persisted && !params.get("s")) startSession(); });
 function startSession() {
-  if (sessES) { try { sessES.close(); } catch (e) {} sessES = null; }
-  clearTimeout(sessTimer);
+  stopSession();
   const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
   const rnd = crypto.getRandomValues(new Uint8Array(24));
   const sid = Array.from(rnd, b => abc[b % abc.length]).join("");
@@ -241,23 +245,34 @@ function startSession() {
     const q = qrcode(0, "M"); q.addData(link); q.make();
     document.getElementById("qr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
   } catch (e) { document.getElementById("qr").textContent = "QR code couldn't load. Use the code instead."; return; }
-  let es;
-  try { es = new EventSource(DB + "/s/" + sid + ".json"); sessES = es; } catch (e) { return; }
-  const onData = ev => {
-    let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
-    const v = d && d.data;
+  let done = false;
+  const got = (v, fromFirebase) => {
     const u = v && typeof v.u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(v.u) ? v.u : "";
-    if (u || parseX(v && v.x)) {
-      es.close();
-      fetch(DB + "/s/" + sid + ".json", { method: "DELETE", keepalive: true }).catch(() => {});
-      qrmsg.textContent = "Connected! Opening…";
-      connectWith(u, v.x);
-    }
+    if (done || !(u || parseX(v && v.x))) return;
+    done = true;
+    stopSession();
+    if (fromFirebase) fetch(DB + "/s/" + sid + ".json", { method: "DELETE", keepalive: true }).catch(() => {});
+    qrmsg.textContent = "Connected! Opening…";
+    connectWith(u, v.x);
   };
-  es.addEventListener("put", onData); es.addEventListener("patch", onData);
-  es.onerror = () => { qrmsg.className = "muted"; qrmsg.textContent = "Waiting for your phone… (no internet? type the code instead)"; };
+  // the relay: asked every 2 seconds while this page is showing (it answers once, then forgets the session)
+  sessPoll = setInterval(async () => {
+    if (done || document.hidden) return;
+    try {
+      const r = await fetch(RELAY_HTTP + "/session/" + sid, { cache: "no-store" });
+      if (r.ok) got(await r.json(), false);
+    } catch (e) {}
+  }, 2000);
+  // older InkBeam versions: Firebase
+  let es;
+  try { es = new EventSource(DB + "/s/" + sid + ".json"); sessES = es; } catch (e) { es = null; }
+  if (es) {
+    const onData = ev => { let d; try { d = JSON.parse(ev.data); } catch (e) { return; } got(d && d.data, true); };
+    es.addEventListener("put", onData); es.addEventListener("patch", onData);
+    es.onerror = () => { qrmsg.className = "muted"; qrmsg.textContent = "Waiting for your phone… (no internet? type the code instead)"; };
+  }
   // a fresh code every 10 minutes so an old screenshot of it can't be reused
-  sessTimer = setTimeout(() => { es.close(); startSession(); }, 10 * 60 * 1000);
+  sessTimer = setTimeout(() => startSession(), 10 * 60 * 1000);
 }
 
 // ---- Over the internet (cloud relay), when this computer can't reach the phone on the local network: school Wi-Fi
@@ -404,8 +419,7 @@ function cookieStore(room) {
 function startRelay(r, df) {
   if (relay) return;
   try { sessionStorage.removeItem("ib-try"); } catch (e) {}
-  if (sessES) { try { sessES.close(); } catch (e) {} sessES = null; }
-  clearTimeout(sessTimer);
+  stopSession();
   document.title = JOIN ? "InkBeam board" : "InkBeam monitor";
   document.getElementById("rv").hidden = false;
   relayMsg(JOIN ? "Joining the board…" : "Connecting over the internet…", JOIN ? "" : "Keep InkBeam open on your phone.");
