@@ -72,7 +72,9 @@
     start() { this.stopped = false; this.connect(); }
     stop() { this.stopped = true; this.setState("closed"); const w = this.ws; this.ws = null; if (w) try { w.close(); } catch (_) {} }
     /** Starts over with a fresh connection (the monitor page reconnecting). */
-    restart() { const w = this.ws; this.ws = null; if (w) { w.onclose = null; try { w.close(); } catch (_) {} } this.dropSocket(); this.connect(); }
+    restart() {
+      if (this.stopped || this.state === "bad" || this.state === "limit" || this.state === "noclass") return;   // turned away: stay put
+      const w = this.ws; this.ws = null; if (w) { w.onclose = null; try { w.close(); } catch (_) {} } this.dropSocket(); this.connect(); }
 
     setState(s, info) { this.state = s; try { this.o.onState && this.o.onState(s, info); } catch (_) {} }
 
@@ -107,7 +109,9 @@
         this.dropSocket();
         if (e.code === 4002) { this.setState("limit"); return; }   // free minutes used up
         if (e.code === 4007) { this.setState("noclass"); return; }   // a student's tablet: the teacher's Class mode isn't on
-        if (e.code === 4001) { this.setState("bad", "refused"); return; }   // removed on the phone
+        // removed or not allowed on the phone: stop for good (before, the monitor page's reconnecting started this link
+        // again behind the message, so the phone counted a screen that showed nothing)
+        if (e.code === 4001) { this.stopped = true; this.setState("bad", "refused"); return; }
         this.retry();
       };
       ws.onerror = () => {};
@@ -206,6 +210,7 @@
         return;
       }
       if (line.startsWith('{"t":"got"')) { const m = JSON.parse(line); const r = this.reqs.get(m.r); if (r) r.meta(m); return; }
+      if (line === '{"t":"reopen"}') { this.restart(); return; }   // the phone's server started over: connect again
       if (line === '{"t":"opened"}') { this.fails = 0; this.setState("open"); this.openSocket(); return; }
       if (line === '{"t":"bad"}') {   // wrong or old monitor code: stop (the connect page asks for a fresh code)
         this.stopped = true; const w = this.ws; this.ws = null; if (w) try { w.close(); } catch (_) {}

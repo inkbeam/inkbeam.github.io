@@ -427,7 +427,7 @@ function startRelay(r, df) {
   relay = new InkRelay({
     base: RELAY_HTTP.replace(/^http/, "ws"), room: r.room, pk: r.pk, code: r.code, df,
     device: () => store.get("ibd"),
-    onState: s => relayState(s),
+    onState: (s, info) => relayState(s, info),
     onQuota: (left, run) => { if (JOIN) return; quota = { left, run, at: Date.now() }; drawBadge(); },
   });
   const urls = new Map();
@@ -452,24 +452,26 @@ function startRelay(r, df) {
   window.IBS = new Proxy({}, { get: (_, fn) => (...args) => { if (bridge && typeof fn === "string") try { bridge.postMessage({ ev: "ibs", fn, args }); } catch (e) {} } });
   relay.start();
 }
-function relayState(s) {
-  if (JOIN) { joinRelayState(s); return; }
-  if (s === "open") { if (!pageLoaded) loadPage(); }
+function relayState(s, info) {
+  if (JOIN) { joinRelayState(s, info); return; }
+  if (s === "open") { if (!pageLoaded) loadPage(); else rvmsg.style.display = "none"; }
   else if (s === "waiting") { if (!pageLoaded) relayMsg("Waiting for your phone…", "Open InkBeam on your phone and keep it open."); }
   else if (s === "connecting") { if (!pageLoaded) relayMsg("Connecting over the internet…", "Keep InkBeam open on your phone."); }
   else if (s === "bad") {
     try { localStorage.removeItem("inkbeam-relay"); } catch (e) {}
-    relayMsg("That code is old", "Type the code your phone shows now.", "Type a new code", backToCodes);
+    if (info === "refused") relayMsg("Not connected", "This computer was removed or not allowed on your phone. Type the code your phone shows to connect again.", "Type the code", backToCodes);
+    else relayMsg("That code is old", "Type the code your phone shows now.", "Type a new code", backToCodes);
   }
   else if (s === "noclass") relayMsg("Class mode isn't on", "This phone can't take students right now.", "Back", backToCodes);
   else if (s === "limit") relayMsg("Free internet minutes used up",
     "Connect this computer to the same Wi-Fi as your phone (or its hotspot), which is always unlimited. Or get InkBeam Pro for unlimited internet connections.",
     "Back", backToCodes);
 }
-function joinRelayState(s) {
-  if (s === "open") { if (!pageLoaded) loadPage(); }
+function joinRelayState(s, info) {
+  if (s === "open") { if (!pageLoaded) loadPage(); else rvmsg.style.display = "none"; }
   else if (s === "waiting") { if (!pageLoaded) relayMsg("Waiting for the board…", "Your teacher's phone isn't connected right now. It joins by itself when it is."); }
   else if (s === "connecting") { if (!pageLoaded) relayMsg("Joining the board…", ""); }
+  else if (s === "bad" && info === "refused") relayMsg("You left the board", "The class ended, or your teacher removed this device.", "Join again", () => { location.replace("connect.html#join="); location.reload(); });
   else if (s === "bad") relayMsg("That join code is old", "Type the code on the big screen now.", "Type the new code", () => { location.replace("connect.html#join="); location.reload(); });
   else if (s === "limit") relayMsg("Can't join over the internet", "Ask your teacher: their free Class mode time may be used up.", "Back", () => { location.replace("connect.html#join="); location.reload(); });
   else if (s === "noclass") relayMsg("Can't join the board", "Ask your teacher: Class mode needs InkBeam Teacher, and the free trial time may be used up.", "Back", () => { location.replace("connect.html#join="); location.reload(); });
