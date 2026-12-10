@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>InkBeam Help: connecting a screen, school Wi-Fi, USB and more</title><meta name="theme-color" content="#ffffff">
-<meta name="description" content="How to show InkBeam on a computer, TV or projector: same Wi-Fi, phone hotspot, InkBeam's private network with no Wi-Fi, or a USB cable. Fixes for school Wi-Fi.">
+<meta name="description" content="How to show InkBeam on a computer, TV or projector: same Wi-Fi, over the internet when school Wi-Fi blocks it, phone hotspot, private network with no Wi-Fi, USB cable, and Class mode for students.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <style>
@@ -27,9 +27,11 @@
 <ul class="toc">
   <li><a href="#wifi">Same Wi-Fi</a></li>
   <li><a href="#school">School Wi-Fi blocked</a></li>
+  <li><a href="#internet">Over the internet</a></li>
   <li><a href="#private">No Wi-Fi at all</a></li>
   <li><a href="#usb">USB cable</a></li>
   <li><a href="#address">Address won't open</a></li>
+  <li><a href="#class">Class mode</a></li>
   <li><a href="#faq">Questions</a></li>
 </ul>
 
@@ -45,7 +47,7 @@
 </div>
 
 <h2 id="school">School or work Wi-Fi won't connect</h2>
-<p>Many school and office networks stop devices from talking to each other, so the computer can't reach your phone. Use one of these instead. All of them work without the school network:</p>
+<p>Many school and office networks stop devices from talking to each other, so the computer can't reach your phone. When that happens, InkBeam <a href="#internet">connects over the internet</a> by itself, with the same code. Or use one of these, which work without the school network and without internet:</p>
 <div class="way">
   <h3>1. Your phone's hotspot</h3>
   <p class="when">Easiest when the computer has Wi-Fi.</p>
@@ -63,6 +65,16 @@
   <h3>3. A USB cable</h3>
   <p class="when">For desktops without Wi-Fi. See <a href="#usb">below</a>.</p>
 </div>
+
+<h2 id="internet">Over the internet (automatic)</h2>
+<div class="way">
+  <p class="when">When the computer can't reach your phone on the Wi-Fi: school or office Wi-Fi, a wired computer, or your phone on mobile data.</p>
+  <ol>
+    <li>Connect the same way: <a href="connect.html">inkbeam.app/connect</a> and the code from your phone. InkBeam tries your Wi-Fi first and switches to the internet after a couple of seconds if it can't get through.</li>
+    <li>Tap <b>Allow</b> on your phone. A small <b>Internet</b> badge shows on the computer and on your phone while it's in use.</li>
+  </ol>
+</div>
+<div class="tip">It's end-to-end encrypted between your phone and the screen. InkBeam Free includes <b>60 minutes</b> over the internet in total (the badge counts down); Pro is unlimited. Same Wi-Fi, a hotspot, a cable and the private network are always unlimited. Turn it off in <b>Settings → Monitor → Connect over the internet when Wi-Fi can't</b>.</div>
 
 <h2 id="private">No Wi-Fi at all: InkBeam's private network</h2>
 <div class="way">
@@ -93,22 +105,45 @@
   <li>The number after the colon is almost always <b>8765</b>. InkBeam always shows the exact address, so check it there if it's different.</li>
 </ul>
 
+<h2 id="class">Class mode (InkBeam Teacher)</h2>
+<p>Students follow your board on their own tablets, Chromebooks or laptops, and write on it when you let them. Anyone can try it free for 60 minutes.</p>
+<div class="way">
+  <h3>Teacher</h3>
+  <ol>
+    <li>Connect a big screen, then in InkBeam: <b>Monitor → Class mode → Start class mode</b>.</li>
+    <li>A 4-character join code shows on the big screen with a QR code. Hide it from the Class panel once everyone's in.</li>
+    <li>When a student raises a hand, tap <b>Let write</b> on the pill on your note or in the Class panel. Tap <b>Done</b> to end their turn.</li>
+  </ol>
+</div>
+<div class="way">
+  <h3>Students</h3>
+  <ol>
+    <li>Open <a href="join.html">inkbeam.app/join</a> in any browser, or in the InkBeam app on a tablet: <b>⋮ → Join a board</b>.</li>
+    <li>Type your name and the code on the big screen. It joins as soon as the 4th character is typed.</li>
+    <li>Tap <b>✋ Raise hand</b> to write. When your teacher says yes, write with the pen, highlighter or eraser, then tap <b>I'm done</b>.</li>
+  </ol>
+</div>
+
 <h2 id="faq">Questions</h2>
 <dl>
   <dt>Does the computer need an app?</dt>
   <dd>No, just a web browser: Chrome, Edge, Safari or Firefox.</dd>
   <dt>Does it need internet?</dt>
-  <dd>No. Wi-Fi, a hotspot, a USB cable or InkBeam's private network all work offline. Only inkbeam.app/connect needs internet on the computer.</dd>
+  <dd>Not on the same network: Wi-Fi, a hotspot, a USB cable or InkBeam's private network all work offline (open <span class="addr">inkbeam.local:8765</span> when the computer has no internet). Only <a href="#internet">connecting over the internet</a> and inkbeam.app/connect itself need it.</dd>
   <dt>The phone asks "Show your notes on this computer?"</dt>
   <dd>That's on purpose: nothing appears on a computer until you tap Allow. <b>Always allow</b> remembers that computer; <b>Allow once</b> asks again next time.</dd>
   <dt>Will the screen freeze if I open another app?</dt>
   <dd>No. While a screen is connected, InkBeam keeps it live and shows a notification with Freeze, Blank and Stop.</dd>
   <dt>Can more than one screen watch?</dt>
-  <dd>Free shows one screen at a time. InkBeam Pro lets a whole class watch, and draw from the big screen if you allow it. With InkBeam Teacher, students follow along on their own tablets (Class mode) and write on the board when you let them; anyone can try Class mode free for 60 minutes.</dd>
+  <dd>Free shows one screen at a time. InkBeam Pro lets as many screens as you like watch, and draw from the big screen if you allow it. With InkBeam Teacher, students follow along on their own tablets (Class mode) and write on the board when you let them; anyone can try Class mode free for 60 minutes.</dd>
   <dt>Is the connection encrypted?</dt>
   <dd>Over the internet, yes: end to end, between your phone and the screen. On the same Wi-Fi it isn't, because browsers can't encrypt to a phone on your network. On a shared network (school, café) someone else on it could see what's sent: for sensitive notes use your phone's hotspot, InkBeam's private network, a USB cable, or the internet connection.</dd>
   <dt>What do students see in Class mode?</dt>
-  <dd>Only what's on the big screen. Anything that touches the big screen's area (a line, a picture, a whole PDF page) is sent in full, so keep a quiz or answer key well away from it. Students can't download your PDF. Their writing is added to your note marked as theirs: <b>⋮ → Clear student ink</b> takes it all off, even days later.</dd>
+  <dd>Only what's on the big screen. A picture or PDF page that's only partly on the big screen is sent cut to that part, so an answer key on the rest of the page never reaches them. A handwritten line or text box that touches the big screen's area is sent whole, so keep handwritten answers a little away from it. Students can't download your PDF. Their writing is added to your note marked as theirs: <b>⋮ → Clear student ink</b> takes it all off, even days later.</dd>
+  <dt>I tapped Disconnect and the computer didn't come back</dt>
+  <dd>After Disconnect nothing can connect until you tap <b>Monitor → Allow connections</b> on your phone; pages left open on a computer come back by themselves then. If a page asks for a code, type the one your phone shows now.</dd>
+  <dt>"Free internet minutes used up"</dt>
+  <dd>Put the computer on the same Wi-Fi as your phone or on its hotspot, which is always unlimited, or get InkBeam Pro for unlimited internet connections.</dd>
   <dt>I bought InkBeam Pro or Teacher on another phone</dt>
   <dd>Sign in to Google Play with the same account, then in InkBeam: <b>Settings → InkBeam Pro → Restore purchases</b>.</dd>
   <dt>Moving to a new phone</dt>
