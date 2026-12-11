@@ -12,7 +12,7 @@ button{font:600 1.1rem var(--sans);background:#1976d2;color:#fff;border:0;border
 #msg,#qrmsg{min-height:1.6em;margin-top:12px}.err{color:#c5221f}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
 #qr{display:flex;justify-content:center;margin:8px 0}#qr img,#qr svg{width:230px;height:230px;image-rendering:pixelated}
-#msg .hint,#qrmsg .hint{display:block;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(59,91,219,.12);color:inherit;font-size:15px;line-height:1.4}
+#msg .hint,#qrmsg .hint,#jmsg .hint{display:block;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(59,91,219,.12);color:inherit;font-size:15px;line-height:1.4}
 /* dark, like the app (InkBeam Navy) */
 body{--ink:#e8eef6;--muted:#8fa6c2;--line:#2a3f5c;--bg:#0e1a2b;--soft:#0b1524;--blue:#64b5f6;background:var(--bg);color:var(--ink)}
 .box{background:#15253a;border-color:var(--line)}
@@ -21,7 +21,7 @@ body{--ink:#e8eef6;--muted:#8fa6c2;--line:#2a3f5c;--bg:#0e1a2b;--soft:#0b1524;--
 #code:focus{border-color:#2196f3}
 button{background:#2196f3}
 .err{color:#f28b82}
-#msg .hint,#qrmsg .hint{background:rgba(100,181,246,.14)}
+#msg .hint,#qrmsg .hint,#jmsg .hint{background:rgba(100,181,246,.14)}
 /* the QR code keeps a white card around it, so cameras can read it */
 #qr svg,#qr img{background:#fff;border-radius:12px;padding:8px;box-sizing:content-box}
 .bar nav a.cta:hover{color:#0e1a2b}
@@ -29,7 +29,7 @@ button{background:#2196f3}
 #rv{position:fixed;inset:0;z-index:50;background:#0e1a2b}
 #rv iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 #rvmsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#0e1a2b;color:#e8eef6}
-#rvmsg b{font-size:1.6rem}#rvmsg span{color:#8fa6c2;max-width:520px;line-height:1.45}
+#rvmsg b{font-size:1.6rem}#rvmsg a{color:#64b5f6}#rvmsg span{color:#8fa6c2;max-width:520px;line-height:1.45}
 #rvbadge{position:absolute;right:54px;bottom:16px;z-index:3;font:600 13px system-ui,sans-serif;color:#fff;background:rgba(21,37,58,.85);border:1px solid #2a3f5c;
   border-radius:999px;padding:6px 12px;cursor:pointer;opacity:.55;transition:opacity .2s}
 #rvbadge:hover,#rvbadge.open{opacity:1}
@@ -162,6 +162,9 @@ inp.addEventListener("input", () => {
 });
 // 3-character code: the phone put its address under it with the relay (needs internet; good for 10 minutes). Wrong
 // guesses are limited per address there. InkBeam versions before 1.1.8 put it in Realtime Database instead.
+// The relay can't be reached from here: usually a school or work network that blocks InkBeam (web filter)
+const BLOCKED = "Can't reach InkBeam from this network. Your network may block it: ask IT to allow " +
+  "<b>inkbeam.app</b> and <b>relay.inkbeam.app</b>. <a href=\"network.html\">What to send IT</a>";
 async function lookUp(kind, c) {
   const r = await fetch(RELAY_HTTP + "/code/" + kind + "/" + c, { cache: "no-store" });
   if (r.status === 429) { const e = new Error("slow"); e.slow = true; throw e; }
@@ -183,8 +186,8 @@ async function goShort(c) {
     msg.className = "err"; msg.textContent = "That code isn't active. Codes last 10 minutes: check the one on your phone now.";
   } catch (e) {
     msg.className = "err";
-    msg.textContent = e && e.slow ? "Too many codes were tried from this network. Wait a few minutes, or type the longer code shown under the short one on your phone."
-      : "No internet here? Type the longer code shown under the short one on your phone.";
+    if (e && e.slow) msg.textContent = "Too many codes were tried from this network. Wait a few minutes, or type the longer code shown under the short one on your phone.";
+    else msg.innerHTML = BLOCKED + '<span class="hint">No internet at all? Type the longer code shown under the short one on your phone.</span>';
   }
 }
 function go(raw) {
@@ -361,8 +364,8 @@ async function joinGo(code, name) {
     jmsg.className = "err"; jmsg.textContent = "That code isn't active. Check the code on the big screen.";
   } catch (e) {
     jmsg.className = "err";
-    jmsg.textContent = e && e.slow ? "Too many wrong codes were tried from this network. Wait a few minutes, then type the code on the big screen."
-      : "Couldn't look up the code. Is this device on the internet?";
+    if (e && e.slow) jmsg.textContent = "Too many wrong codes were tried from this network. Wait a few minutes, then type the code on the big screen.";
+    else jmsg.innerHTML = BLOCKED;
   }
 }
 if (JOIN_MODE) {
@@ -393,7 +396,13 @@ if (JOIN_MODE) {
   else (jn.value ? jc : jn).focus();
 }
 
-let relay = null, pageLoaded = false;
+let relay = null, pageLoaded = false, relaySlow = false;
+/** Under "Connecting…" once the relay hasn't answered for 15 s (kept through the retries until it answers). */
+function slowNote() {
+  if (!relaySlow) return;
+  document.getElementById("rvm").innerHTML = "Taking a while? This network may block InkBeam: ask IT to allow " +
+    "<b>inkbeam.app</b> and <b>relay.inkbeam.app</b>. Still trying… <a href=\"network.html\">What to send IT</a>";
+}
 const rvf = document.getElementById("rvf"), rvmsg = document.getElementById("rvmsg"), badge = document.getElementById("rvbadge");
 function relayMsg(title, text, button, act) {
   rvmsg.style.display = "flex";
@@ -451,12 +460,18 @@ function startRelay(r, df) {
   // InkBeam's Join a board screen calls these on this page; the board itself runs in the frame, reached through the bridge
   window.IBS = new Proxy({}, { get: (_, fn) => (...args) => { if (bridge && typeof fn === "string") try { bridge.postMessage({ ev: "ibs", fn, args }); } catch (e) {} } });
   relay.start();
+  // still not through to the relay after 15 s (it never said "welcome"): a web filter blocking it is the usual cause
+  setTimeout(() => {
+    if (pageLoaded || !relay || relay.stopped || relay.cid || relay.state !== "connecting") return;
+    relaySlow = true; slowNote();
+  }, 15000);
 }
 function relayState(s, info) {
+  if (s !== "connecting" && s !== "closed") relaySlow = false;   // the relay answered: not a blocked network
   if (JOIN) { joinRelayState(s, info); return; }
   if (s === "open") { if (!pageLoaded) loadPage(); else rvmsg.style.display = "none"; }
   else if (s === "waiting") { if (!pageLoaded) relayMsg("Waiting for your phone…", "Open InkBeam on your phone and keep it open."); }
-  else if (s === "connecting") { if (!pageLoaded) relayMsg("Connecting over the internet…", "Keep InkBeam open on your phone."); }
+  else if (s === "connecting") { if (!pageLoaded) { relayMsg("Connecting over the internet…", "Keep InkBeam open on your phone."); slowNote(); } }
   else if (s === "bad") {
     try { localStorage.removeItem("inkbeam-relay"); } catch (e) {}
     if (info === "refused") relayMsg("Not connected", "This computer was removed or not allowed on your phone. Type the code your phone shows to connect again.", "Type the code", backToCodes);
@@ -470,7 +485,7 @@ function relayState(s, info) {
 function joinRelayState(s, info) {
   if (s === "open") { if (!pageLoaded) loadPage(); else rvmsg.style.display = "none"; }
   else if (s === "waiting") { if (!pageLoaded) relayMsg("Waiting for the board…", "Your teacher's phone isn't connected right now. It joins by itself when it is."); }
-  else if (s === "connecting") { if (!pageLoaded) relayMsg("Joining the board…", ""); }
+  else if (s === "connecting") { if (!pageLoaded) { relayMsg("Joining the board…", ""); slowNote(); } }
   else if (s === "bad" && info === "refused") relayMsg("You left the board", "The class ended, or your teacher removed this device.", "Join again", () => { location.replace("connect.html#join="); location.reload(); });
   else if (s === "bad") relayMsg("That join code is old", "Type the code on the big screen now.", "Type the new code", () => { location.replace("connect.html#join="); location.reload(); });
   else if (s === "limit") relayMsg("Can't join over the internet", "Ask your teacher: their free Class mode time may be used up.", "Back", () => { location.replace("connect.html#join="); location.reload(); });

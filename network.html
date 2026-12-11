@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Allowing InkBeam on your network · InkBeam</title><meta name="theme-color" content="#ffffff">
+<meta name="description" content="For IT and network admins: the two addresses InkBeam needs on a school or work network, what goes through them, and what is stored.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style>
+.page .lead{font-size:18px;line-height:1.55;margin:8px 0 24px}
+.page .addr{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-weight:700;background:rgba(127,127,127,.14);padding:2px 8px;border-radius:6px}
+.page .tip{border-left:4px solid #2196f3;background:rgba(33,150,243,.08);padding:12px 16px;border-radius:0 12px 12px 0;margin:16px 0}
+.page table{border-collapse:collapse;width:100%;margin:12px 0}
+.page td,.page th{border:1px solid rgba(127,127,127,.25);padding:10px 12px;text-align:left;vertical-align:top}
+.page th{background:rgba(127,127,127,.08)}
+.page ul{line-height:1.6}
+</style></head><body>
+<header class="bar"><div class="bar-in">
+  <a class="brand" href="index.html"><img src="favicon.svg" alt="">InkBeam</a>
+  <nav aria-label="Main"><a class="cta" href="connect.html">Connect a screen</a><a href="help.html">Help</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+</div></header>
+<main class="page">
+<h1>Allowing InkBeam on your network</h1>
+<p class="lead">InkBeam is a handwriting notes app for Android. It shows what someone writes on their phone or tablet on a computer, projector or other people's devices, in a web browser, with nothing to install. If your network blocks it, this page is for your IT team.</p>
+
+<h2>What to allow</h2>
+<table>
+  <tr><th>Address</th><th>What it's for</th></tr>
+  <tr><td><span class="addr">inkbeam.app</span></td><td>The web pages people open to connect or join (inkbeam.app/connect and inkbeam.app/join). Static pages on GitHub Pages.</td></tr>
+  <tr><td><span class="addr">relay.inkbeam.app</span></td><td>InkBeam's relay on Cloudflare. HTTPS requests and a secure WebSocket (<span class="addr">wss://</span>) on port 443.</td></tr>
+</table>
+<div class="tip">If your filter inspects or blocks WebSockets, allow WebSockets to <b>relay.inkbeam.app</b> too. Without them the page loads but never connects.</div>
+
+<h2>Why the relay is needed</h2>
+<p>On a home network the browser connects straight to the phone. Most school and work networks keep devices apart, so InkBeam goes through its relay over the internet instead. It switches by itself; nobody has to change a setting.</p>
+
+<h2>What goes through it</h2>
+<ul>
+  <li><b>End-to-end encrypted.</b> The keys are made on the two devices and never reach the relay, so neither InkBeam nor Cloudflare can read the notes.</li>
+  <li><b>Nothing is stored.</b> The relay only passes data along. Short join codes are kept for a few hours at most.</li>
+  <li><b>No accounts.</b> People joining a board don't sign in or install anything.</li>
+</ul>
+
+<h2>People joining a board</h2>
+<ul>
+  <li>They type a first name or nickname. It goes only to the presenter's phone and is never sent to or kept by InkBeam.</li>
+  <li>Their devices receive only what is on the big screen, nothing else from the presenter's notes.</li>
+  <li>InkBeam has no ads and collects no personal information from them. Full details: <a href="privacy.html">Privacy Policy</a>.</li>
+</ul>
+
+<h2>Questions</h2>
+<p>Email <a href="mailto:inkbeam.app@gmail.com">inkbeam.app@gmail.com</a>.</p>
+</main>
+<footer class="foot"><div class="foot-in">
+  <span>Questions or support: <a href="mailto:inkbeam.app@gmail.com">inkbeam.app@gmail.com</a></span>
+  <nav aria-label="Footer"><a href="connect.html">Connect</a><a href="help.html">Help</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>
+</div></footer>
+</body></html>
