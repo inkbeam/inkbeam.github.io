@@ -185,12 +185,12 @@ async function goShort(c) {
     }
     msg.className = "err";
     // the relay couldn't be reached (the older-InkBeam lookup can still answer "no such code" then): say why
-    if (relayDown) msg.innerHTML = BLOCKED + '<span class="hint">No internet at all? Type the longer code shown under the short one on your phone.</span>';
+    if (relayDown) msg.innerHTML = BLOCKED;
     else msg.textContent = "That code isn't active. Codes last 10 minutes: check the one on your phone now.";
   } catch (e) {
     msg.className = "err";
     if (e && e.slow) msg.textContent = "Too many codes were tried from this network. Wait a few minutes, or type the longer code shown under the short one on your phone.";
-    else msg.innerHTML = BLOCKED + '<span class="hint">No internet at all? Type the longer code shown under the short one on your phone.</span>';
+    else msg.innerHTML = BLOCKED;
   }
 }
 function go(raw) {
