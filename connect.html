@@ -81,7 +81,7 @@ button{background:#2196f3}
   <div id="jmsg"></div>
   <p class="muted" style="margin-top:18px;font-size:15px">You'll see what's on the big screen. When you want to write on it, tap <b>Raise hand</b> and wait for your teacher. Got InkBeam on an Android tablet? Tap ⋮ → <b>Join a board</b> there instead.</p>
 </div>
-<p id="note" class="muted" style="margin-top:24px">On the same Wi-Fi (or the phone's hotspot) this computer connects to your phone directly. If it can't, it connects over the internet through InkBeam's relay, end-to-end encrypted. Scanning, or typing the 3-character code, passes your phone's connection details through InkBeam's relay, which removes them once they're used (and after 10 minutes at most). Typing the longer code sends nothing anywhere. Either way, your phone asks you to allow this computer before it shows anything. <a href="privacy.html">Privacy</a></p>
+<p id="note" class="muted" style="margin-top:24px">Connects straight to your phone on the same Wi-Fi, or over the internet (end-to-end encrypted) when it can't. Your phone asks before showing anything. <a href="privacy.html">Privacy</a></p>
 <div id="rv" hidden>
   <iframe id="rvf" title="InkBeam monitor" allow="fullscreen; screen-wake-lock"></iframe>
   <div id="rvbadge" hidden role="button" tabindex="0"></div>
@@ -173,8 +173,8 @@ async function lookUp(kind, c) {
 async function goShort(c) {
   msg.className = ""; msg.textContent = "Looking up the code…";
   try {
-    let d = null;
-    try { d = await lookUp("c", c); } catch (e) { if (e.slow) throw e; }
+    let d = null, relayDown = false;
+    try { d = await lookUp("c", c); } catch (e) { if (e.slow) throw e; relayDown = true; }
     if (!d) { const r = await fetch(DB + "/c/" + c + ".json", { cache: "no-store" }); d = r.ok ? await r.json() : null; }   // older InkBeam
     const u = d && typeof d.u === "string" && /^http:\/\/[0-9.]+:[0-9]+\/[0-9]{6}$/.test(d.u) ? d.u : "";
     if (u || parseX(d && d.x)) {
@@ -183,7 +183,10 @@ async function goShort(c) {
       connectWith(u, d.x);
       return;
     }
-    msg.className = "err"; msg.textContent = "That code isn't active. Codes last 10 minutes: check the one on your phone now.";
+    msg.className = "err";
+    // the relay couldn't be reached (the older-InkBeam lookup can still answer "no such code" then): say why
+    if (relayDown) msg.innerHTML = BLOCKED + '<span class="hint">No internet at all? Type the longer code shown under the short one on your phone.</span>';
+    else msg.textContent = "That code isn't active. Codes last 10 minutes: check the one on your phone now.";
   } catch (e) {
     msg.className = "err";
     if (e && e.slow) msg.textContent = "Too many codes were tried from this network. Wait a few minutes, or type the longer code shown under the short one on your phone.";
