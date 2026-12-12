@@ -49,3 +49,7 @@ img{max-width:100%;height:auto}
 .foot-in{max-width:980px;margin:0 auto;padding:24px 20px;display:flex;gap:8px 24px;flex-wrap:wrap}
 .foot nav{display:flex;gap:18px;margin-left:auto}
 .foot a{color:var(--muted)}
+
+/* hero: the way in for students (they're told inkbeam.app/join, but many type inkbeam.app) */
+.joinline{margin-top:14px;font-size:16px;opacity:.85}
+.joinline a{color:#64b5f6;font-weight:600}

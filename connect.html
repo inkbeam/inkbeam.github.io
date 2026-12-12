@@ -487,7 +487,9 @@ function relayState(s, info) {
 }
 function joinRelayState(s, info) {
   if (s === "open") { if (!pageLoaded) loadPage(); else rvmsg.style.display = "none"; }
-  else if (s === "waiting") { if (!pageLoaded) relayMsg("Waiting for the board…", "Your teacher's phone isn't connected right now. It joins by itself when it is."); }
+  // the code still points at the class's room but the teacher's phone isn't in it: nearly always a class that ended
+  // (its code can outlive it for a while). Say so, and still join by itself if the phone does come back.
+  else if (s === "waiting") { if (!pageLoaded) relayMsg("This class has ended", "Ask your teacher for the code on the big screen. If class is still going, this joins by itself when your teacher's phone is back.", "Type a new code", () => { location.replace("connect.html#join="); location.reload(); }); }
   else if (s === "connecting") { if (!pageLoaded) { relayMsg("Joining the board…", ""); slowNote(); } }
   else if (s === "bad" && info === "refused") relayMsg("You left the board", "The class ended, or your teacher removed this device.", "Join again", () => { location.replace("connect.html#join="); location.reload(); });
   else if (s === "bad") relayMsg("That join code is old", "Type the code on the big screen now.", "Type the new code", () => { location.replace("connect.html#join="); location.reload(); });
