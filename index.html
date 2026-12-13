@@ -15,6 +15,15 @@
 .button:hover{background:#155db0}
 .button.alt{background:transparent;color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
 .button.alt:hover{background:rgba(21,93,176,.08)}
+/* the app's blue Connect a screen button: filled accent, white monitor on a lighter tile, soft blue glow */
+.button.connect{display:inline-flex;align-items:center;gap:12px;background:#2196f3;color:#fff;font-size:18px;font-weight:700;padding:8px 16px 8px 8px;border-radius:14px;box-shadow:0 0 0 1px rgba(100,181,246,.5),0 6px 22px rgba(33,150,243,.45)}
+.button.connect .ic{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.2);color:#fff}
+.button.connect .chev{color:#fff;margin-left:2px;transition:transform .15s}
+.button.connect:hover{background:#1e88e5}
+.button.connect:hover .chev{transform:translateX(3px)}
+.getline{margin:16px 0 0;font-size:16px;opacity:.85}
+.getline + .joinline{margin-top:4px}
+.hero a.playlink{color:#64b5f6;font-weight:600}
 .shot{margin:0}
 .shot img{display:block;border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 3px rgba(20,30,50,.08)}
 .shot figcaption{font-size:14px;color:var(--muted);margin-top:8px}
@@ -68,9 +77,9 @@ dd{margin:4px 0 0}
     <p>InkBeam is a note-taking app for Android. You write by hand on your phone, zoomed in as close as you like, while a computer, TV or projector shows the whole page in a web browser. It updates as you write.</p>
     <p>It's handy for teaching, tutoring, presenting slides, or just seeing your own notes bigger.</p>
     <div class="actions">
-      <a class="button" href="https://play.google.com/store/apps/details?id=com.inkbeam.app">Get it on Google Play</a>
-      <a class="button alt" href="connect.html">Connect a screen</a>
+      <a class="button connect" href="connect.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg></span>Connect a screen<svg class="chev" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
     </div>
+    <p class="getline">Don't have InkBeam yet? <a class="playlink" href="https://play.google.com/store/apps/details?id=com.inkbeam.app">Get it on Google Play</a></p>
     <p class="joinline">Student? <a href="join.html">Join a class</a> with the code on the big screen.</p>
   </div>
   <div>
