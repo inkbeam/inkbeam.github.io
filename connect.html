@@ -314,7 +314,9 @@ async function connectWith(u, x) {
   outMsg().className = "";
   outMsg().innerHTML = 'Connecting…<span class="hint"><b>See "This site can\'t be reached"?</b> Press Back: it connects over the internet instead.</span>';
   const mine = await myIp();
-  if (mine && r.ip && mine !== r.ip) { startRelay(r, false); return; }   // on different networks: direct can't work
+  // on different networks: direct can't work. Only when both are the same kind of address ("4…" IPv4 or "6…" IPv6
+  // network): one on each tells nothing, so Wi-Fi is tried first
+  if (mine && r.ip && /^[46]/.test(mine) && mine[0] === r.ip[0] && mine !== r.ip) { startRelay(r, false); return; }
   tryDirect(u, r);
 }
 // The phone directly, for up to 2 seconds (on a normal network it answers in well under one). If this page is still
