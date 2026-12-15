@@ -1,0 +1,17 @@
+{
+  "name": "InkBeam Desk",
+  "short_name": "InkBeam Desk",
+  "description": "Edit and make your InkBeam notes on a computer.",
+  "start_url": "desk",
+  "scope": "./",
+  "id": "desk",
+  "display": "standalone",
+  "background_color": "#0e1a2b",
+  "theme_color": "#0e1a2b",
+  "icons": [
+    { "src": "images/desk-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "images/desk-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "images/desk-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
