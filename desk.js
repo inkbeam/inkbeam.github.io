@@ -1655,7 +1655,7 @@
     a.download = (dr.name.replace(/[^\p{L}\p{N} ._-]+/gu, "").trim() || "Lesson") + ".bnote";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    toast("Saved. On the phone: Settings → Import Data → Restore notes opens it, or open it here again.", false, 6000);
+    toast("Saved. On the phone: Settings → Notes & backups → Restore & import → Restore notes opens it, or open it here again.", false, 6000);
   }
   $("openFile").onclick = () => $("fileIn").click();
   $("fileIn").onchange = async () => {
@@ -1664,7 +1664,7 @@
     try {
       const buf = await f.arrayBuffer();
       const head = new Uint8Array(buf, 0, 8);
-      if (String.fromCharCode(...head) === "IBENC001") throw new Error("This .bnote was saved by InkBeam on a phone. Open it there (Settings → Import Data), then edit it here from On phone.");
+      if (String.fromCharCode(...head) === "IBENC001") throw new Error("This .bnote was saved by InkBeam on a phone. Open it there (Settings → Notes & backups → Restore & import), then edit it here from On phone.");
       const z = await unzip(buf);
       const nj = z.get("note.json"); if (!nj) throw new Error("bad");
       const note = JSON.parse(new TextDecoder().decode(nj));
