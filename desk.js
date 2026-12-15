@@ -1,4 +1,4 @@
-// InkBeam Desk (inkbeam.app/desk): edit and make InkBeam notes on a computer.
+// InkBeam Web (inkbeam.app/web, was "Desk" at /desk, which still redirects here): edit and make InkBeam notes on a computer.
 //
 // The notes live on the phone. Desk connects to it like a big screen (the 3-character code, over InkBeam's
 // end-to-end encrypted relay: relay.js), says hello as Desk ("ed":1), and the phone asks "Let this computer edit your
@@ -169,7 +169,7 @@
   function deviceName() {
     const ua = navigator.userAgent;
     const os = /Windows/.test(ua) ? "Windows" : /CrOS/.test(ua) ? "Chromebook" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "computer";
-    return "InkBeam Desk on " + os;
+    return "InkBeam Web on " + os;
   }
 
   function send(o) { if (sock && sock.readyState === 1) { sock.send(JSON.stringify(o)); return true; } return false; }
@@ -192,7 +192,7 @@
     if (m.t !== "dk") {
       // InkBeam before 1.2.8 doesn't know Desk: it treats this computer as a big screen ("wait" for Allow)
       if (!phone.ok && (m.t === "wait" || m.t === "ok")) {
-        const why = "InkBeam on your phone needs an update for Desk. Update it from Google Play, then connect again.";
+        const why = "InkBeam on your phone needs an update for InkBeam Web. Update it from Google Play, then connect again.";
         stop(); $("cmsg").className = "err"; $("cmsg").textContent = why; toast(why, true, 9000);
         return;
       }
@@ -213,7 +213,7 @@
         if (doc && doc.kind === "phone") openPhoneNote(doc.id, doc.view);
         break;
       case "no": {
-        const why = m.why === "try" ? "InkBeam Desk's free hour is used up. Get InkBeam Pro on your phone to keep editing here." :
+        const why = m.why === "try" ? "InkBeam Web's free hour is used up. Get InkBeam Pro on your phone to keep editing here." :
           "This computer wasn't allowed on your phone.";
         stop(); $("cmsg").className = "err"; $("cmsg").textContent = why; toast(why, true, 8000);
         if (m.why !== "try") LS.removeItem("desk.phone");

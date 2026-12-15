@@ -1,8 +1,8 @@
 {
-  "name": "InkBeam Desk",
-  "short_name": "InkBeam Desk",
+  "name": "InkBeam Web",
+  "short_name": "InkBeam Web",
   "description": "Edit and make your InkBeam notes on a computer.",
-  "start_url": "desk",
+  "start_url": "web",
   "scope": "./",
   "id": "desk",
   "display": "standalone",
