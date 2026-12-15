@@ -554,6 +554,7 @@
     updateUndo();
     resize();
     if (view) { d.view = view; setView(view); } else fitWidth();
+    if (!LS.getItem("desk.seenMoveHint")) $("hint").hidden = false;
     renderDrafts();
   }
   function whereText() {
@@ -964,10 +965,16 @@
     ctx.restore();
   }
   function drawSelection() {
-    if (drag && drag.kind === "box") {   // drag-to-select box
-      ctx.save(); ctx.fillStyle = "rgba(33,150,243,.1)"; ctx.strokeStyle = "#2196f3"; ctx.lineWidth = 1 / view.s;
+    if (drag && drag.kind === "box") {   // drag-to-select box (Window: solid blue dragging right, dashed green dragging left, like the app)
+      const left = drag.win && drag.ex < drag.sx;
+      ctx.save(); ctx.fillStyle = left ? "rgba(52,168,83,.1)" : "rgba(33,150,243,.1)"; ctx.strokeStyle = left ? "#34a853" : "#2196f3"; ctx.lineWidth = 1.2 / view.s;
+      if (left) ctx.setLineDash([6 / view.s, 4 / view.s]);
       const l = Math.min(drag.sx, drag.ex), t = Math.min(drag.sy, drag.ey), w = Math.abs(drag.ex - drag.sx), h = Math.abs(drag.ey - drag.sy);
       ctx.fillRect(l, t, w, h); ctx.strokeRect(l, t, w, h); ctx.restore();
+    }
+    if (drag && drag.kind === "lasso" && drag.pts.length > 1) {
+      ctx.save(); ctx.fillStyle = "rgba(33,150,243,.08)"; ctx.strokeStyle = "#2196f3"; ctx.lineWidth = 1.5 / view.s; ctx.setLineDash([6 / view.s, 4 / view.s]);
+      ctx.beginPath(); drag.pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     }
     if (!sel.size || exporting) return;
     ctx.save();
@@ -1004,14 +1011,37 @@
 
   // ======================================================================== selecting, moving, typing
   const sel = new Set();   // {kind: "t"|"i"|"s", id}
-  let tool = "sel";
+  // Hand (the default) moves around; Select picks things the same four ways as the app; Text types
+  let tool = "hand", lastTool = "hand";
+  const SEL_MODES = [["box", "Box", "Drag a rectangle"], ["lasso", "Lasso", "Draw around it"],
+    ["window", "Window", "Drag right: only what's fully inside. Drag left: anything it touches"], ["chain", "Chain", "Click things one after another; click one again to drop it"]];
+  let selMode = SEL_MODES.some(m => m[0] === LS.getItem("desk.selMode")) ? LS.getItem("desk.selMode") : "box";
   function setTool(t) {
+    if (t !== "text") lastTool = t;
     tool = t;
-    $("toolSel").setAttribute("aria-pressed", t === "sel"); $("toolText").setAttribute("aria-pressed", t === "text");
-    stage.classList.toggle("text", t === "text");
+    $("toolHand").setAttribute("aria-pressed", t === "hand"); $("toolSel").setAttribute("aria-pressed", t === "sel"); $("toolText").setAttribute("aria-pressed", t === "text");
+    $("selMode").hidden = t !== "sel";
+    $("selModeT").textContent = SEL_MODES.find(m => m[0] === selMode)[1];
+    stage.classList.toggle("text", t === "text"); stage.classList.toggle("hand", t === "hand");
   }
+  $("toolHand").onclick = () => setTool("hand");
   $("toolSel").onclick = () => setTool("sel");
   $("toolText").onclick = () => setTool("text");
+  $("selMode").onclick = e => {
+    const b = e.currentTarget.getBoundingClientRect();
+    menu(b.left, b.bottom, SEL_MODES.map(m => [(m[0] === selMode ? "✓ " : "    ") + m[1] + " · " + m[2], () => { selMode = m[0]; LS.setItem("desk.selMode", m[0]); setTool("sel"); }]));
+  };
+  setTool("hand");
+  const pointIn = (pts, x, y) => {   // inside a lasso (even-odd)
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i], b = pts[j];
+      if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  };
+  function addSel(h) { if (!isSel(h)) sel.add(h); }
+  function dropOne(h) { for (const k of [...sel]) if (k.kind === h.kind && k.id === h.id) sel.delete(k); }
 
   function hit(p) {
     const d = doc, pad = 4 / view.s;
@@ -1064,23 +1094,42 @@
       return;
     }
     const h = hit(p);
-    if (tool === "text" && !doc.ro && !(h && h.kind === "t")) { newText(p); setTool("sel"); return; }
+    if (tool === "text" && !doc.ro && !(h && h.kind === "t")) { newText(p); setTool(lastTool); return; }
+    // Hand: dragging moves around. A click (no drag) on something selects it, and something selected drags along
+    if (tool === "hand") {
+      if (h && isSel(h) && !doc.ro) { drag = { kind: "move", sx: p.x, sy: p.y, dx: 0, dy: 0 }; return; }
+      drag = { kind: "pan", sx: px, sy: py, vx: view.x, vy: view.y, click: h || "none", moved: false };
+      stage.classList.add("panning");
+      return;
+    }
+    // Select, Chain: each click adds or drops one thing (a selected one still drags the lot)
+    if (selMode === "chain") {
+      if (!h) return;
+      if (!isSel(h)) { addSel(h); styleBar(); dirty = true; drag = doc.ro ? null : { kind: "move", sx: p.x, sy: p.y, dx: 0, dy: 0 }; }
+      else drag = { kind: "move", sx: p.x, sy: p.y, dx: 0, dy: 0, chainDrop: h };
+      return;
+    }
     if (h) {
-      if (e.shiftKey) { isSel(h) ? sel.forEach(k => { if (k.kind === h.kind && k.id === h.id) sel.delete(k); }) : sel.add(h); styleBar(); dirty = true; return; }
+      if (e.shiftKey) { isSel(h) ? dropOne(h) : sel.add(h); styleBar(); dirty = true; return; }
       if (!isSel(h)) selOnly(h);
       drag = doc.ro ? null : { kind: "move", sx: p.x, sy: p.y, dx: 0, dy: 0 };
       return;
     }
-    // empty page: drag a box to select what's in it
+    // empty page: Box, Window or Lasso around what to select
     if (!e.shiftKey) selOnly(null);
-    drag = { kind: "box", sx: p.x, sy: p.y, ex: p.x, ey: p.y, add: e.shiftKey };
+    if (selMode === "lasso") drag = { kind: "lasso", pts: [p] };
+    else drag = { kind: "box", sx: p.x, sy: p.y, ex: p.x, ey: p.y, win: selMode === "window" };
   });
   stage.addEventListener("pointermove", e => {
     if (!drag) return;
     const r = stage.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-    if (drag.kind === "pan") { setView({ s: view.s, x: drag.vx + px - drag.sx, y: drag.vy + py - drag.sy }); return; }
+    if (drag.kind === "pan") {
+      if (Math.abs(px - drag.sx) + Math.abs(py - drag.sy) > 4) drag.moved = true;
+      setView({ s: view.s, x: drag.vx + px - drag.sx, y: drag.vy + py - drag.sy }); return;
+    }
     const p = toWorld(px, py);
     if (drag.kind === "box") { drag.ex = p.x; drag.ey = p.y; dirty = true; }
+    else if (drag.kind === "lasso") { const q = drag.pts[drag.pts.length - 1]; if (Math.hypot(p.x - q.x, p.y - q.y) * view.s > 3) { drag.pts.push(p); dirty = true; } }
     else if (drag.kind === "move") {
       const dx = p.x - drag.sx - drag.dx, dy = p.y - drag.sy - drag.dy;
       for (const k of sel) { const b = boxOf(k); if (b) { b.o.x += dx; b.o.y += dy; } }
@@ -1100,14 +1149,29 @@
     stage.classList.remove("panning");
     const g = drag; drag = null;
     if (!g || !doc) return;
-    if (g.kind === "box") {
+    if (g.kind === "pan") {
+      // a click with the hand: select what's under it (or let go of everything)
+      if (!g.moved) { selOnly(g.click === "none" ? null : g.click); }
+      else if (!$("hint").hidden) { $("hint").hidden = true; LS.setItem("desk.seenMoveHint", "1"); }   // they've found it
+    } else if (g.kind === "box") {
       const l = Math.min(g.sx, g.ex), t = Math.min(g.sy, g.ey), rr = Math.max(g.sx, g.ex), bb = Math.max(g.sy, g.ey);
       if (rr - l > 2 / view.s || bb - t > 2 / view.s) {
-        const touches = o => o.x < rr && o.x + o.w > l && o.y < bb && o.y + o.h > t;
-        doc.texts.forEach(o => { if (touches(o) && !isSel({ kind: "t", id: o.id })) sel.add({ kind: "t", id: o.id }); });
-        doc.images.forEach(o => { if (touches(o) && !isSel({ kind: "i", id: o.id })) sel.add({ kind: "i", id: o.id }); });
+        // Window dragged right: only what's fully inside; otherwise anything the box touches
+        const inside = g.win && g.ex >= g.sx;
+        const ok = o => inside ? (o.x >= l && o.x + o.w <= rr && o.y >= t && o.y + o.h <= bb) : (o.x < rr && o.x + o.w > l && o.y < bb && o.y + o.h > t);
+        doc.texts.forEach(o => { if (ok(o)) addSel({ kind: "t", id: o.id }); });
+        doc.images.forEach(o => { if (ok(o)) addSel({ kind: "i", id: o.id }); });
       }
       styleBar();
+    } else if (g.kind === "lasso") {
+      if (g.pts.length > 2) {
+        const mid = o => pointIn(g.pts, o.x + o.w / 2, o.y + o.h / 2);
+        doc.texts.forEach(o => { if (mid(o)) addSel({ kind: "t", id: o.id }); });
+        doc.images.forEach(o => { if (mid(o)) addSel({ kind: "i", id: o.id }); });
+      }
+      styleBar();
+    } else if (g.kind === "move" && g.chainDrop && Math.abs(g.dx) < 0.01 && Math.abs(g.dy) < 0.01) {
+      dropOne(g.chainDrop); styleBar();   // Chain: clicked again without moving it: drop it
     } else if (g.kind === "move" && (Math.abs(g.dx) > 0.01 || Math.abs(g.dy) > 0.01)) {
       // put back, then do it as a change (so Undo and the phone get it)
       for (const k of sel) { const b = boxOf(k); if (b) { b.o.x -= g.dx; b.o.y -= g.dy; } }
@@ -1290,10 +1354,11 @@
     else if (mod && ["b", "i", "u"].includes(e.key.toLowerCase()) && selTexts().length) { e.preventDefault(); $("f" + e.key.toLowerCase()).click(); }
     else if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); if (!doc.ro) duplicateSel(); }
     else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSel(); }
-    else if (e.key === "Escape") { selOnly(null); setTool("sel"); }
+    else if (e.key === "Escape") { selOnly(null); if (tool === "text") setTool(lastTool); }
     else if (e.key === "Enter") { const t = selTexts()[0]; if (t) { e.preventDefault(); editText(t); } }
     else if (!mod && e.key.toLowerCase() === "t") setTool("text");
     else if (!mod && e.key.toLowerCase() === "v") setTool("sel");
+    else if (!mod && e.key.toLowerCase() === "h") setTool("hand");
     else if (e.key.startsWith("Arrow") && sel.size && !doc.ro) {
       e.preventDefault();
       const st = e.shiftKey ? 10 : 1, dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
@@ -1928,6 +1993,7 @@
     else if (c.length === 3) { $("cmsg").className = "err"; $("cmsg").textContent = "That code doesn't look right. Check it on your phone."; }
   });
   $("reconnect").onclick = () => { try { const s = JSON.parse(LS.getItem("desk.phone") || "null"); const r = s && parseX(s.x); if (r) start(r); } catch (_) {} };
+  $("hintX").onclick = () => { $("hint").hidden = true; LS.setItem("desk.seenMoveHint", "1"); };
   $("helpBtn").onclick = () => $("help").showModal();
   $("disconnect").onclick = () => { stop(); toast("Disconnected. Your phone keeps everything."); };
   addEventListener("beforeunload", e => { if (queue.length || sendingDrafts || draftTimers.size) { e.preventDefault(); e.returnValue = ""; } });
@@ -1947,5 +2013,5 @@
     const s = JSON.parse(LS.getItem("desk.phone") || "null"), r = s && parseX(s.x);
     if (r && getToken(r.room)) start(r);
   } catch (_) {}
-  window.InkDesk = { get doc() { return doc; }, change, apply, noteJson, zip, unzip, onLine };   // for tests
+  window.InkDesk = { get doc() { return doc; }, selSize: () => sel.size, change, apply, noteJson, zip, unzip, onLine };   // for tests
 })();
