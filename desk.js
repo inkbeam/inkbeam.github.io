@@ -203,6 +203,7 @@
       case "wait": setConn("wait", "Tap Allow on your phone"); $("cmsg").textContent = "Tap Allow on your phone."; break;
       case "ok":
         phone.ok = true; phone.pro = !!m.pro; phone.cur = m.cur || ""; setLeft(m.left);
+        if (m.asp > 0.3 && m.asp < 4) { phone.asp = m.asp; LS.setItem("desk.asp", m.asp); }
         if (m.d) setToken(phone.room, m.d, m.r === 1);
         setConn("on", "Phone connected");
         $("cmsg").textContent = "";
@@ -301,8 +302,8 @@
   $("search").addEventListener("input", renderPhoneList);
 
   const folderOptions = () => [["", "No folder"]].concat((phoneLs && phoneLs.fold || []).map(f => [f.id, f.n]));
-  function noteMenu(n, x, y) {
-    menu(x, y, [
+  function noteMenu(n, x, y, extra) {
+    menu(x, y, (extra || []).concat([
       ["Open", () => openPhoneNote(n.id)],
       ["Rename…", async () => { const v = await ask("Rename note", [{ k: "n", label: "Name", value: n.n }], "Rename"); if (v && v.n.trim()) act(() => req("ren", { id: n.id, n: v.n.trim() })); }],
       ["Duplicate", () => act(async () => { await req("dup", { id: n.id }); toast("Copied on your phone."); })],
@@ -313,7 +314,7 @@
       }],
       "-",
       ["Move to Trash", async () => { if (await confirmIt("Move \"" + n.n + "\" to Trash?", "You can bring it back from Trash on your phone.", "Move to Trash")) act(() => req("del", { id: n.id })); }, "danger"],
-    ]);
+    ]));
   }
   async function act(fn) { try { await fn(); } catch (e) { toast(e.message || String(e), true); } }
 
@@ -349,7 +350,7 @@
   const BG0 = { type: 1, sp: 32, op: 0.35, c: "#4a90d9", paper: "#ffffff", pm: 0, pw: 612, ph: 792, pc: 1 };
   function blankDoc(kind, id, name) {
     return { kind, id, name, bg: Object.assign({}, BG0), strokes: [], byId: new Map(), texts: new Map(), images: new Map(), markers: [],
-      live: false, ro: false, undo: [], redo: [], alias: new Map(), real: new Map(), nextTmp: -1, view: null };
+      live: false, ro: false, undo: [], redo: [], alias: new Map(), real: new Map(), nextTmp: -1, view: null, start: null, asp: 16 / 9 };
   }
   // an id as it is now: an item put back by Undo gets a new id (alias), a new item on the phone gets the phone's (real)
   function rid(d, id) {
@@ -529,6 +530,8 @@
     for (const o of s.imgs || []) phoneImage(d, o);
     for (const o of s.texts || []) d.texts.set(o.id, phoneText(o));
     d.live = !!m.live;
+    d.asp = m.asp > 0.3 && m.asp < 4 ? m.asp : 16 / 9;
+    d.start = Array.isArray(m.start) && m.start.length === 4 ? { x: m.start[0], y: m.start[1], w: m.start[2], h: m.start[3] } : null;
     const keepSel = same ? [...sel].filter(k => d.texts.has(k.id) || d.images.has(k.id)) : [];
     setDoc(d, same ? doc.view : wantView);
     keepSel.forEach(k => sel.add(k));
@@ -632,6 +635,13 @@
         if (a.tmp == null) a.tmp = nid;
         setImage(d, { id: nid, f: a.f, key: a.key, x: a.x, y: a.y, w: a.w, h: a.h, z: d.kind === "draft" ? nid : 1e15 + Math.abs(nid), ps: a.ps || 0, pn: a.pn || 0, nw: a.nw, nh: a.nh });
         out.push({ k: "img", tmp: nid, f: a.f, x: a.x, y: a.y, w: a.w, h: a.h, ps: a.ps || 0, pn: a.pn || 0 });
+      } else if (a.k === "bg") {
+        d.bg = Object.assign({}, d.bg, a.b);
+        out.push({ k: "bg", b: a.b });
+      } else if (a.k === "start") {
+        d.start = a.r ? { x: a.r[0], y: a.r[1], w: a.r[2], h: a.r[3] } : null;
+        if (!d.start) dropSel(0);
+        out.push({ k: "start", r: a.r || null });
       } else if (a.k === "ii") {
         const id = rid(d, a.id), m = d.images.get(id);
         if (!m) continue;
@@ -658,6 +668,8 @@
       } else if (a.k === "mv") inv.unshift({ k: "mv", x: a.x, i: a.i, dx: -a.dx, dy: -a.dy });
       else if (a.k === "img") inv.unshift({ k: "rm", x: [], i: [], refI: a });
       else if (a.k === "ii") { const m = d.images.get(rid(d, a.id)); if (m) inv.unshift({ k: "ii", id: m.id, x: m.x, y: m.y, w: m.w, h: m.h }); }
+      else if (a.k === "bg") { const back = {}; for (const k in a.b) back[k] = d.bg[k]; inv.unshift({ k: "bg", b: back }); }
+      else if (a.k === "start") inv.unshift({ k: "start", r: startRect(d.start) });
     }
     return inv;
   }
@@ -750,7 +762,8 @@
   }
 
   // ======================================================================== drawing the page
-  const cv = $("cv"), ctx = cv.getContext("2d"), stage = $("stage");
+  const cv = $("cv"), stage = $("stage");
+  let ctx = cv.getContext("2d"), exporting = false;   // (export draws the page into a picture with the same code)
   let W = 0, H = 0, dpr = 1, view = { s: 1, x: 0, y: 0 }, dirty = true;
   function resize() {
     dpr = devicePixelRatio || 1;
@@ -801,6 +814,7 @@
     } else { ctx.fillStyle = bg.paper || "#fff"; ctx.fillRect(0, 0, W, H); pattern(vw); }
     ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y);
     drawItems(vw);
+    drawStart();
     drawSelection();
   }
   function pattern(vw) {
@@ -875,7 +889,8 @@
     ctx.restore(); ctx.globalAlpha = 1;
   }
   function drawText(o) {
-    if (editing && editing.t === o) return;   // the editor box shows it while typing
+    if (editing && editing.t === o && !exporting) return;   // the editor box shows it while typing
+    if (o.pv && exporting) return;   // private notes stay out of exported files
     ctx.save();
     if (o.r) { const cx = o.x + o.w / 2, cy = o.y + o.h / 2; ctx.translate(cx, cy); ctx.rotate(o.r * Math.PI / 180); ctx.translate(-cx, -cy); }
     if (o.pv) {   // a private note: a soft yellow card, as on the phone
@@ -927,9 +942,34 @@
     }
     below(Infinity);
   }
-  function boxOf(k) { const o = k.kind === "t" ? doc.texts.get(k.id) : doc.images.get(k.id); return o ? { o, l: o.x, t: o.y, r: o.x + o.w, b: o.y + o.h } : null; }
+  // a selected thing's box: a text box ("t"), a picture ("i") or the Start here frame ("s")
+  function boxOf(k) {
+    const o = k.kind === "t" ? doc.texts.get(k.id) : k.kind === "i" ? doc.images.get(k.id) : doc.start;
+    return o ? { o, l: o.x, t: o.y, r: o.x + o.w, b: o.y + o.h } : null;
+  }
+  // Start here: where the big screen starts when this note opens (a frame the shape of the big screen)
+  function drawStart() {
+    const s = doc.start; if (!s || exporting) return;
+    ctx.save();
+    ctx.fillStyle = "rgba(156,39,176,.06)"; ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.strokeStyle = "#9c27b0"; ctx.lineWidth = 2.5 / view.s; ctx.setLineDash([10 / view.s, 6 / view.s]);
+    ctx.strokeRect(s.x, s.y, s.w, s.h);
+    ctx.setLineDash([]);
+    const fs = 12 / view.s, label = "▶ Big screen starts here";
+    ctx.font = "600 " + fs + "px " + FONT;
+    const tw = ctx.measureText(label).width, pad = 6 / view.s;
+    ctx.fillStyle = "#9c27b0";
+    ctx.fillRect(s.x, s.y - fs - pad * 2, tw + pad * 2, fs + pad * 2);
+    ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.fillText(label, s.x + pad, s.y - fs / 2 - pad);
+    ctx.restore();
+  }
   function drawSelection() {
-    if (!sel.size) return;
+    if (drag && drag.kind === "box") {   // drag-to-select box
+      ctx.save(); ctx.fillStyle = "rgba(33,150,243,.1)"; ctx.strokeStyle = "#2196f3"; ctx.lineWidth = 1 / view.s;
+      const l = Math.min(drag.sx, drag.ex), t = Math.min(drag.sy, drag.ey), w = Math.abs(drag.ex - drag.sx), h = Math.abs(drag.ey - drag.sy);
+      ctx.fillRect(l, t, w, h); ctx.strokeRect(l, t, w, h); ctx.restore();
+    }
+    if (!sel.size || exporting) return;
     ctx.save();
     ctx.lineWidth = 1.5 / view.s; ctx.strokeStyle = "#2196f3"; ctx.setLineDash([6 / view.s, 4 / view.s]);
     for (const k of sel) {
@@ -937,12 +977,18 @@
       const pad = 4 / view.s;
       ctx.strokeRect(b.l - pad, b.t - pad, b.r - b.l + pad * 2, b.b - b.t + pad * 2);
     }
-    // the corner handle of a single picture or text box: resize
     const one = sel.size === 1 ? [...sel][0] : null, b = one && boxOf(one);
-    if (b) {
+    if (b && !doc.ro) {
       ctx.setLineDash([]); ctx.fillStyle = "#fff";
+      // the corner: resize (a text box: its letter size)
       const r = 6 / view.s, x = b.r + 4 / view.s, y = b.b + 4 / view.s;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill(); ctx.stroke();
+      // a text box's side: where it wraps
+      if (one.kind === "t" && !Array.isArray(b.o.mx)) {
+        const hx = b.r + 4 / view.s, hy = (b.t + b.b) / 2, hw = 5 / view.s, hh = 16 / view.s;
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(hx - hw / 2, hy - hh / 2, hw, hh, hw / 2); else ctx.rect(hx - hw / 2, hy - hh / 2, hw, hh);
+        ctx.fill(); ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -957,7 +1003,7 @@
   requestAnimationFrame(frame);
 
   // ======================================================================== selecting, moving, typing
-  const sel = new Set();   // {kind: "t"|"i", id}
+  const sel = new Set();   // {kind: "t"|"i"|"s", id}
   let tool = "sel";
   function setTool(t) {
     tool = t;
@@ -975,28 +1021,46 @@
       const o = h.o;
       if (p.x >= o.x - pad && p.x <= o.x + o.w + pad && p.y >= o.y - pad && p.y <= o.y + o.h + pad) return { kind: h.kind, id: o.id };
     }
+    // the Start here frame: by its edge or its label (its inside is the page, to type and select on)
+    const s = d.start;
+    if (s) {
+      const e = 8 / view.s, lab = 26 / view.s;
+      const inOuter = p.x >= s.x - e && p.x <= s.x + s.w + e && p.y >= s.y - lab && p.y <= s.y + s.h + e;
+      const inInner = p.x > s.x + e && p.x < s.x + s.w - e && p.y > s.y + e && p.y < s.y + s.h - e;
+      if (inOuter && !inInner) return { kind: "s", id: 0 };
+    }
     return null;
   }
   const isSel = h => [...sel].some(k => k.kind === h.kind && k.id === h.id);
   function selOnly(h) { sel.clear(); if (h) sel.add(h); styleBar(); dirty = true; }
+  // which handle of a single selected thing is under the pointer: "corner", "side" (a text box's wrap) or null
   function onHandle(px, py) {
-    if (sel.size !== 1) return false;
-    const b = boxOf([...sel][0]); if (!b) return false;
+    if (sel.size !== 1) return null;
+    const k = [...sel][0], b = boxOf(k); if (!b) return null;
     const hx = (b.r + 4 / view.s) * view.s + view.x, hy = (b.b + 4 / view.s) * view.s + view.y;
-    return Math.hypot(px - hx, py - hy) < 10;
+    if (Math.hypot(px - hx, py - hy) < 10) return "corner";
+    if (k.kind === "t" && !Array.isArray(b.o.mx)) {
+      const sy = ((b.t + b.b) / 2) * view.s + view.y;
+      if (Math.abs(px - hx) < 8 && Math.abs(py - sy) < 14) return "side";
+    }
+    return null;
   }
+  const startRect = s => s ? [s.x, s.y, s.w, s.h] : null;
 
   let drag = null, spaceDown = false;
+  stage.addEventListener("contextmenu", e => e.preventDefault());
   stage.addEventListener("pointerdown", e => {
-    if (!doc || e.button === 2) return;
+    if (!doc) return;
     if (editing && e.target === $("edit")) return;
     finishEdit();
     stage.setPointerCapture(e.pointerId);
     const r = stage.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, p = toWorld(px, py);
-    if (e.button === 1 || spaceDown) { drag = { kind: "pan", sx: px, sy: py, vx: view.x, vy: view.y }; stage.classList.add("panning"); return; }
-    if (!doc.ro && onHandle(px, py)) {
+    // move around: Space + drag, the middle or right button (or the scroll wheel)
+    if (e.button === 1 || e.button === 2 || spaceDown) { drag = { kind: "pan", sx: px, sy: py, vx: view.x, vy: view.y }; stage.classList.add("panning"); return; }
+    const hd = !doc.ro && onHandle(px, py);
+    if (hd) {
       const k = [...sel][0], b = boxOf(k);
-      drag = { kind: "size", k, o: b.o, x0: b.o.x, y0: b.o.y, w0: b.o.w, h0: b.o.h, s0: b.o.s, bw0: b.o.bw, px, py };
+      drag = { kind: hd === "side" ? "wrap" : "size", k, o: b.o, x0: b.o.x, y0: b.o.y, w0: b.o.w, h0: b.o.h, s0: b.o.s, bw0: b.o.bw || 0, px, py };
       return;
     }
     const h = hit(p);
@@ -1007,40 +1071,63 @@
       drag = doc.ro ? null : { kind: "move", sx: p.x, sy: p.y, dx: 0, dy: 0 };
       return;
     }
-    selOnly(null);
-    drag = { kind: "pan", sx: px, sy: py, vx: view.x, vy: view.y };
-    stage.classList.add("panning");
+    // empty page: drag a box to select what's in it
+    if (!e.shiftKey) selOnly(null);
+    drag = { kind: "box", sx: p.x, sy: p.y, ex: p.x, ey: p.y, add: e.shiftKey };
   });
   stage.addEventListener("pointermove", e => {
     if (!drag) return;
     const r = stage.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
     if (drag.kind === "pan") { setView({ s: view.s, x: drag.vx + px - drag.sx, y: drag.vy + py - drag.sy }); return; }
     const p = toWorld(px, py);
-    if (drag.kind === "move") {
+    if (drag.kind === "box") { drag.ex = p.x; drag.ey = p.y; dirty = true; }
+    else if (drag.kind === "move") {
       const dx = p.x - drag.sx - drag.dx, dy = p.y - drag.sy - drag.dy;
       for (const k of sel) { const b = boxOf(k); if (b) { b.o.x += dx; b.o.y += dy; } }
       drag.dx += dx; drag.dy += dy; dirty = true;
     } else if (drag.kind === "size") {
       const o = drag.o, f = Math.max(0.1, (drag.w0 + (px - drag.px) / view.s) / drag.w0);
-      if (drag.k.kind === "i") { o.w = drag.w0 * f; o.h = drag.h0 * f; }
-      else { o.s = clamp(Math.round(drag.s0 * f * 2) / 2, 6, 300); o.ln = null; o.phoneSize = false; layoutText(o); }
+      if (drag.k.kind === "t") { o.s = clamp(Math.round(drag.s0 * f * 2) / 2, 6, 300); o.ln = null; o.phoneSize = false; layoutText(o); }
+      else { o.w = drag.w0 * f; o.h = drag.h0 * f; }   // pictures and the Start here frame keep their shape
       dirty = true;
+    } else if (drag.kind === "wrap") {
+      const o = drag.o;
+      o.bw = Math.max(o.s * 2, drag.w0 + (px - drag.px) / view.s);
+      o.ln = null; o.phoneSize = false; layoutText(o); dirty = true;
     }
   });
   const endDrag = () => {
     stage.classList.remove("panning");
     const g = drag; drag = null;
     if (!g || !doc) return;
-    if (g.kind === "move" && (Math.abs(g.dx) > 0.01 || Math.abs(g.dy) > 0.01)) {
+    if (g.kind === "box") {
+      const l = Math.min(g.sx, g.ex), t = Math.min(g.sy, g.ey), rr = Math.max(g.sx, g.ex), bb = Math.max(g.sy, g.ey);
+      if (rr - l > 2 / view.s || bb - t > 2 / view.s) {
+        const touches = o => o.x < rr && o.x + o.w > l && o.y < bb && o.y + o.h > t;
+        doc.texts.forEach(o => { if (touches(o) && !isSel({ kind: "t", id: o.id })) sel.add({ kind: "t", id: o.id }); });
+        doc.images.forEach(o => { if (touches(o) && !isSel({ kind: "i", id: o.id })) sel.add({ kind: "i", id: o.id }); });
+      }
+      styleBar();
+    } else if (g.kind === "move" && (Math.abs(g.dx) > 0.01 || Math.abs(g.dy) > 0.01)) {
       // put back, then do it as a change (so Undo and the phone get it)
       for (const k of sel) { const b = boxOf(k); if (b) { b.o.x -= g.dx; b.o.y -= g.dy; } }
       const x = [...sel].filter(k => k.kind === "t").map(k => k.id), i = [...sel].filter(k => k.kind === "i").map(k => k.id);
-      change([{ k: "mv", x, i, dx: g.dx, dy: g.dy }]);
+      const steps = [];
+      if (x.length || i.length) steps.push({ k: "mv", x, i, dx: g.dx, dy: g.dy });
+      if (isSel({ kind: "s", id: 0 }) && doc.start) { const s = doc.start; steps.push({ k: "start", r: [s.x + g.dx, s.y + g.dy, s.w, s.h] }); }
+      change(steps);
     } else if (g.kind === "size") {
       const o = g.o;
-      if (g.k.kind === "i") { const w = o.w, h = o.h; o.w = g.w0; o.h = g.h0; if (Math.abs(w - g.w0) > 0.01) change([{ k: "ii", id: o.id, x: o.x, y: o.y, w, h }]); }
-      else { const s = o.s; o.s = g.s0; layoutText(o); if (s !== g.s0) change([{ k: "tx", id: o.id, s: { s } }]); }
+      if (g.k.kind === "t") { const s = o.s; o.s = g.s0; layoutText(o); if (s !== g.s0) change([{ k: "tx", id: o.id, s: { s } }]); }
+      else {
+        const w = o.w, h = o.h; o.w = g.w0; o.h = g.h0;
+        if (Math.abs(w - g.w0) > 0.01) change([g.k.kind === "s" ? { k: "start", r: [o.x, o.y, w, h] } : { k: "ii", id: o.id, x: o.x, y: o.y, w, h }]);
+      }
       styleBar();
+    } else if (g.kind === "wrap") {
+      const o = g.o, bw = Math.round(o.bw);
+      o.bw = g.bw0; o.ln = null; layoutText(o);
+      if (bw !== g.bw0) change([{ k: "tx", id: o.id, s: { bw } }]);
     }
     dirty = true;
   };
@@ -1178,8 +1265,12 @@
   function deleteSel() {
     if (!doc || doc.ro || !sel.size) return;
     const x = [...sel].filter(k => k.kind === "t").map(k => k.id), i = [...sel].filter(k => k.kind === "i").map(k => k.id);
+    const st = isSel({ kind: "s", id: 0 });
     sel.clear();
-    change([{ k: "rm", x, i }]);
+    const steps = [];
+    if (x.length || i.length) steps.push({ k: "rm", x, i });
+    if (st) steps.push({ k: "start", r: null });
+    change(steps);
     styleBar();
   }
   $("delSel").onclick = () => { if (editing) { ed.value = ""; finishEdit(); } else deleteSel(); };
@@ -1197,6 +1288,7 @@
     else if (mod && e.key === "0") { e.preventDefault(); fitWidth(); }
     else if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); sel.clear(); doc.texts.forEach(t => sel.add({ kind: "t", id: t.id })); doc.images.forEach(m => sel.add({ kind: "i", id: m.id })); styleBar(); dirty = true; }
     else if (mod && ["b", "i", "u"].includes(e.key.toLowerCase()) && selTexts().length) { e.preventDefault(); $("f" + e.key.toLowerCase()).click(); }
+    else if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); if (!doc.ro) duplicateSel(); }
     else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSel(); }
     else if (e.key === "Escape") { selOnly(null); setTool("sel"); }
     else if (e.key === "Enter") { const t = selTexts()[0]; if (t) { e.preventDefault(); editText(t); } }
@@ -1329,6 +1421,8 @@
   addEventListener("paste", e => {
     if (!doc || doc.ro || editing || /^(INPUT|TEXTAREA)$/.test((e.target || {}).tagName)) return;
     const files = [...(e.clipboardData.files || [])];
+    // what was copied here (text boxes and pictures, as they were), unless something else was copied since
+    if (clip && !files.length && (e.clipboardData.getData("text/plain") || " ") === (clip.text || " ")) { e.preventDefault(); pasteN++; pasteClip(clip, 20 * pasteN); return; }
     if (files.length) { e.preventDefault(); addFiles(files); return; }
     const text = e.clipboardData.getData("text/plain");
     if (text && text.trim()) {
@@ -1376,8 +1470,8 @@
       box.appendChild(r);
     }
   }
-  function draftMenu(dr, x, y) {
-    menu(x, y, [
+  function draftMenu(dr, x, y, extra) {
+    menu(x, y, (extra || []).concat([
       ["Open", () => openDraft(dr.id)],
       ["Send to phone", () => sendDrafts([dr.id])],
       ["Rename…", async () => { const v = await ask("Rename lesson", [{ k: "n", label: "Name", value: dr.name }], "Rename"); if (v && v.n.trim()) { dr.name = v.n.trim(); dr.modified = Date.now(); await idb.put("drafts", dr); if (doc && doc.id === dr.id) { doc.name = dr.name; $("title").textContent = dr.name; } loadDrafts(); } }],
@@ -1385,7 +1479,7 @@
       ["Save as file", () => saveFile(dr)],
       "-",
       ["Delete", async () => { if (await confirmIt("Delete \"" + dr.name + "\"?", "It's only on this computer, so it can't be brought back (unless you saved it as a file).", "Delete")) { if (doc && doc.id === dr.id) closeDoc(); await removeDraft(dr); } }, "danger"],
-    ]);
+    ]));
   }
   async function removeDraft(dr) {
     for (const m of dr.images || []) if (m.key) try { await idb.del("blobs", m.key); } catch (_) {}
@@ -1408,6 +1502,8 @@
     if (!dr) return;
     const d = blankDoc("draft", dr.id, dr.name);
     d.bg = Object.assign({}, BG0, dr.bg); d.nextId = dr.nextId || 1;
+    d.start = Array.isArray(dr.start) ? { x: dr.start[0], y: dr.start[1], w: dr.start[2], h: dr.start[3] } : null;
+    d.asp = (phone && phone.asp) || +LS.getItem("desk.asp") || 16 / 9;
     for (const t of dr.texts || []) d.texts.set(t.id, layoutText(Object.assign({}, t)));
     for (const m of dr.images || []) setImage(d, Object.assign({}, m));
     setDoc(d, dr.view || null);
@@ -1424,7 +1520,7 @@
     if (d.bg.pm) { let b = 0; d.texts.forEach(t => { b = Math.max(b, t.y + t.h); }); d.images.forEach(m => { b = Math.max(b, m.y + m.h); }); d.bg.pc = Math.max(1, Math.ceil((b + 1) / (d.bg.ph + 28))); }
     const dr = (await idb.get("drafts", d.id)) || { id: d.id, created: Date.now() };
     const keep = ["id", "t", "x", "y", "s", "c", "o", "b", "i", "u", "k", "fn", "al", "bw", "pv", "z"];
-    dr.name = d.name; dr.modified = Date.now(); dr.nextId = d.nextId; dr.bg = d.bg; dr.view = d.view;
+    dr.name = d.name; dr.modified = Date.now(); dr.nextId = d.nextId; dr.bg = d.bg; dr.view = d.view; dr.start = startRect(d.start);
     dr.texts = [...d.texts.values()].map(t => { const o = {}; keep.forEach(k => { if (t[k] !== undefined) o[k] = t[k]; }); return o; });
     dr.images = [...d.images.values()].map(m => ({ id: m.id, key: m.key, x: m.x, y: m.y, w: m.w, h: m.h, z: m.z, ps: m.ps || 0, pn: m.pn || 0, nw: m.nw, nh: m.nh }));
     // pictures no longer on the lesson (and not waiting in its Undo) are dropped from storage now and then
@@ -1452,7 +1548,9 @@
     const b = dr.bg || BG0;
     const bg = { type: b.type, sp: b.sp, op: b.op, c: argb(b.c, 255), pm: !!b.pm, pw: b.pw, ph: b.ph, pc: b.pc || 1, pp: argb(b.paper || "#ffffff", 255) };
     let next = 1; texts.forEach(t => { next = Math.max(next, t.id + 1, (t.z || 0) + 1); }); images.forEach(m => { next = Math.max(next, m.id + 1, (m.z || 0) + 1); });
-    return { markers: [], texts, images, fmt: 1, bg, nextId: next, view: { s: 1, x: 0, y: 0 }, strokes: [] };
+    const out = { markers: [], texts, images, fmt: 1, bg, nextId: next, view: { s: 1, x: 0, y: 0 }, strokes: [] };
+    if (Array.isArray(dr.start)) out.start = dr.start;
+    return out;
   }
 
   // send lessons to the phone: pictures first, then the note; the lesson here goes once the phone has it
@@ -1580,6 +1678,7 @@
         await idb.put("blobs", new Blob([data], { type: /\.png$/i.test(m.f) ? "image/png" : "image/jpeg" }), key);
         dr.images.push({ id: m.id, key, x: m.x, y: m.y, w: m.w, h: m.h, z: m.z ?? m.id, ps: m.ps || 0, pn: m.pn || 0 });
       }
+      if (Array.isArray(note.start) && note.start.length === 4) dr.start = note.start;
       if ((note.strokes || []).length) toast("Handwriting in that file isn't shown here yet: it's kept when you send it to the phone.", false, 6000);
       await idb.put("drafts", dr); await loadDrafts(); openDraft(dr.id);
     } catch (e) { toast(e && e.message && e.message !== "bad" ? e.message : "That file can't be opened here.", true, 7000); }
@@ -1589,10 +1688,237 @@
   $("noteMore").onclick = e => {
     if (!doc) return;
     const b = e.currentTarget.getBoundingClientRect();
-    if (doc.kind === "draft") { const dr = drafts.find(x => x.id === doc.id); if (dr) draftMenu(dr, b.left, b.bottom); return; }
+    const ex = [["Export as PDF", () => exportNote("pdf")], [doc.bg.pm ? "Export this page as a picture" : "Export as a picture", () => exportNote("png")], "-"];
+    if (doc.kind === "draft") { const dr = drafts.find(x => x.id === doc.id); if (dr) draftMenu(dr, b.left, b.bottom, ex); return; }
     const n = phoneLs && (phoneLs.notes || []).find(x => x.id === doc.id);
-    if (n) noteMenu(n, b.left, b.bottom);
+    if (n) noteMenu(n, b.left, b.bottom, ex); else menu(b.left, b.bottom, ex.slice(0, 2));
   };
+
+  // ======================================================================== the page: paper, lines, pages
+  const PAPERS = ["#ffffff", "#fffaf0", "#f3efe4", "#eaf2fb", "#eef7ee", "#202124", "#0e1a2b"];
+  const LINECOLORS = ["#4a90d9", "#9aa0a6", "#e57373", "#81c784", "#ffb74d", "#202124"];
+  function swatches(box, list, key) {
+    box.innerHTML = "";
+    for (const c of list) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "swatch"; b.style.background = c; b.style.borderColor = "#3d5370";
+      b.dataset.c = c; b.setAttribute("aria-label", c); b.onclick = () => setBg({ [key]: c });
+      box.appendChild(b);
+    }
+    const inp = document.createElement("input"); inp.type = "color"; inp.title = "Another color";
+    inp.onchange = () => setBg({ [key]: inp.value });
+    box.appendChild(inp);
+  }
+  swatches($("paperSw"), PAPERS, "paper");
+  swatches($("lineSw"), LINECOLORS, "c");
+  function setBg(b) {
+    if (!doc || doc.ro) return;
+    let any = false; for (const k in b) if (doc.bg[k] !== b[k]) any = true;
+    if (!any) return;
+    change([{ k: "bg", b }]);
+    if (doc.kind === "draft") saveDraftSoon(doc);
+    pageUi();
+  }
+  function pageUi() {
+    if (!doc) return;
+    const bg = doc.bg;
+    $("paperSw").querySelectorAll(".swatch").forEach(x => x.setAttribute("aria-pressed", x.dataset.c === bg.paper));
+    $("lineSw").querySelectorAll(".swatch").forEach(x => x.setAttribute("aria-pressed", x.dataset.c === bg.c));
+    $("lineType").value = String(bg.type === 5 ? 2 : bg.type);
+    $("lineSp").value = bg.sp;
+    $("pageDlg").querySelectorAll("input[name=pm]").forEach(r => { r.checked = String(bg.pm ? 1 : 0) === r.value; });
+    $("pagesRow").hidden = !bg.pm;
+    $("pgN").textContent = bg.pc || 1;
+  }
+  $("pageBtn").onclick = () => { if (!doc || doc.ro) return; finishEdit(); pageUi(); $("pageDlg").showModal(); };
+  $("lineType").onchange = () => setBg({ type: +$("lineType").value });
+  $("lineSp").onchange = () => setBg({ sp: +$("lineSp").value });
+  $("pageDlg").querySelectorAll("input[name=pm]").forEach(r => r.onchange = () => setBg(r.value === "1" ? { pm: 1, pw: doc.bg.pw || 612, ph: doc.bg.ph || 792, pc: Math.max(1, doc.bg.pc || 1) } : { pm: 0 }));
+  $("pgMore").onclick = () => setBg({ pc: (doc.bg.pc || 1) + 1 });
+  $("pgLess").onclick = () => {
+    const bg = doc.bg, n = bg.pc || 1;
+    if (n <= 1) return;
+    // only an empty last page goes: things on it would end up off the paper
+    const top = (n - 1) * (bg.ph + 28);
+    let used = false;
+    doc.texts.forEach(t => { if (t.y + t.h > top) used = true; });
+    doc.images.forEach(m => { if (m.y + m.h > top) used = true; });
+    doc.strokes.forEach(st => { if (st.maxy > top) used = true; });
+    if (used) { toast("The last page has things on it. Move or delete them first.", true); return; }
+    setBg({ pc: n - 1 });
+  };
+
+  // ======================================================================== Start here
+  $("startBtn").onclick = () => {
+    if (!doc || doc.ro) return;
+    finishEdit();
+    const d = doc;
+    if (d.start) {   // already set: show it
+      const s = d.start;
+      const k = Math.min((W - 80) / s.w, (H - 100) / s.h);
+      setView({ s: k, x: (W - s.w * k) / 2 - s.x * k, y: (H - s.h * k) / 2 - s.y * k + 10 });
+      selOnly({ kind: "s", id: 0 });
+      toast("Drag its edge to move it, its corner to resize. Delete removes it.");
+      return;
+    }
+    // a frame the shape of the big screen, in the middle of what's showing (on pages: as wide as the paper)
+    const asp = d.asp || 16 / 9;
+    const vl = -view.x / view.s, vt = -view.y / view.s, vw = W / view.s, vh = H / view.s;
+    let w = d.bg.pm ? d.bg.pw : vw * 0.7, h = w / asp;
+    if (h > vh * 0.75) { h = vh * 0.75; w = h * asp; }
+    const x = d.bg.pm ? (d.bg.pw - w) / 2 : vl + (vw - w) / 2, y = vt + (vh - h) / 2;
+    change([{ k: "start", r: [x, y, w, h] }]);
+    selOnly({ kind: "s", id: 0 });
+    toast("When this note opens with a big screen connected, the screen starts here.", false, 5000);
+  };
+
+  // ======================================================================== copy, cut, paste, duplicate
+  let clip = null, pasteN = 0;
+  const inField = t => t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
+  function clipOf() {
+    const items = [];
+    for (const k of sel) {
+      if (k.kind === "t") { const t = doc.texts.get(k.id); if (t && !Array.isArray(t.mx)) items.push({ t: "t", s: textState(t) }); }
+      else if (k.kind === "i") { const m = doc.images.get(k.id); if (m) items.push({ t: "i", f: m.f, key: m.key, x: m.x, y: m.y, w: m.w, h: m.h, nw: m.nw, nh: m.nh }); }
+    }
+    return items.length ? { items, text: items.filter(i => i.t === "t").map(i => i.s.t).join("\n\n") } : null;
+  }
+  function onCopy(e, cut) {
+    if (!doc || editing || inField(e.target)) return;
+    const c = clipOf(); if (!c) return;
+    e.preventDefault();
+    clip = c; pasteN = 0;
+    e.clipboardData.setData("text/plain", c.text || " ");
+    if (cut) deleteSel();
+  }
+  addEventListener("copy", e => onCopy(e, false));
+  addEventListener("cut", e => { if (doc && !doc.ro) onCopy(e, true); });
+  // a picture in this note's kind of storage: a file on the phone, or a copy kept in this browser
+  async function picFor(d, it) {
+    if (d.kind === "phone") {
+      if (it.f) return { f: it.f };
+      const blob = await idb.get("blobs", it.key); if (!blob) throw new Error("A picture is missing.");
+      return { f: (await upload(blob)).f };
+    }
+    let blob = it.key ? await idb.get("blobs", it.key) : null;
+    if (!blob) blob = await (await fetch(await picUrl(d, { f: it.f }))).blob();
+    const key = "b" + uid(); await idb.put("blobs", blob, key);
+    picCache.set(key, Promise.resolve(URL.createObjectURL(blob)));
+    return { key };
+  }
+  async function pasteClip(c, off) {
+    const d = doc;
+    if (!d || d.ro || !c) return;
+    const steps = [];
+    try {
+      for (const it of c.items) {
+        if (it.t === "t") steps.push({ k: "tx", id: 0, s: Object.assign({}, it.s, { x: it.s.x + off, y: it.s.y + off }) });
+        else {
+          if (it.f == null || d.kind === "draft") busy("Copying the picture…");
+          const pic = await picFor(d, it);
+          steps.push(Object.assign({ k: "img", x: it.x + off, y: it.y + off, w: it.w, h: it.h, ps: 0, pn: 0, nw: it.nw, nh: it.nh }, pic));
+        }
+      }
+    } catch (e) { toast((e && e.message) || "Couldn't paste that.", true); }
+    busy();
+    if (doc !== d || !steps.length) return;
+    const before = new Set([...d.texts.keys(), ...d.images.keys()]);
+    change(steps);
+    sel.clear();
+    d.texts.forEach(t => { if (!before.has(t.id)) sel.add({ kind: "t", id: t.id }); });
+    d.images.forEach(m => { if (!before.has(m.id)) sel.add({ kind: "i", id: m.id }); });
+    styleBar(); dirty = true;
+  }
+  function duplicateSel() { const c = clipOf(); if (c) pasteClip(c, 20); }
+
+  // ======================================================================== export: a PDF or a picture, saved to this computer
+  // Drawn with the same code as the screen (private notes and the Start here frame left out), sheet by sheet on pages.
+  function renderRect(r, s) {
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(r.w * s)); c.height = Math.max(1, Math.round(r.h * s));
+    const keep = { ctx, view, W, H, dpr };
+    ctx = c.getContext("2d"); view = { s, x: -r.l * s, y: -r.t * s }; W = c.width; H = c.height; dpr = 1; exporting = true;
+    try { drawPage(); } finally { ctx = keep.ctx; view = keep.view; W = keep.W; H = keep.H; dpr = keep.dpr; exporting = false; dirty = true; }
+    return c;
+  }
+  // every picture loaded (they arrive from the phone a moment after a note opens)
+  function picturesReady(d) {
+    return Promise.all([...d.images.values()].map(m => new Promise(res => {
+      const t0 = Date.now();
+      const wait = () => { if ((m.el && m.el.complete && m.el.naturalWidth) || Date.now() - t0 > 20000) res(); else setTimeout(wait, 120); };
+      wait();
+    })));
+  }
+  const blobOf = (c, type, q) => new Promise(r => c.toBlob(r, type, q));
+  function download(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+  // a small PDF: one JPG per page, sized in points (page units are points, like the phone's PDFs)
+  function makePdf(pages) {   // [{ w, h, jpg: Uint8Array, iw, ih }]
+    const te = new TextEncoder(), parts = [], offs = [];
+    let len = 0;
+    const put = x => { const b = typeof x === "string" ? te.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, body, stream) => {
+      offs[n] = len; put(n + " 0 obj\n" + body);
+      if (stream) { put("\nstream\n"); put(stream); put("\nendstream"); }
+      put("\nendobj\n");
+    };
+    put(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));   // %PDF-1.4
+    const n = pages.length;
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    obj(2, "<< /Type /Pages /Kids [" + pages.map((_, k) => (3 + k * 3) + " 0 R").join(" ") + "] /Count " + n + " >>");
+    pages.forEach((p, k) => {
+      const pg = 3 + k * 3, ct = pg + 1, im = pg + 2, w = p.w.toFixed(2), h = p.h.toFixed(2);
+      obj(pg, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + w + " " + h + "] /Resources << /XObject << /Im0 " + im + " 0 R >> >> /Contents " + ct + " 0 R >>");
+      const draw = te.encode("q " + w + " 0 0 " + h + " 0 0 cm /Im0 Do Q");
+      obj(ct, "<< /Length " + draw.length + " >>", draw);
+      obj(im, "<< /Type /XObject /Subtype /Image /Width " + p.iw + " /Height " + p.ih + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + p.jpg.length + " >>", p.jpg);
+    });
+    const xref = len, count = 3 + n * 3;
+    let x = "xref\n0 " + count + "\n0000000000 65535 f \n";
+    for (let i = 1; i < count; i++) x += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+    put(x + "trailer\n<< /Size " + count + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+    return new Blob(parts, { type: "application/pdf" });
+  }
+  async function exportNote(kind) {
+    const d = doc;
+    if (!d) return;
+    finishEdit();
+    const name = (d.name || "Note").replace(/[^\p{L}\p{N} ._-]+/gu, "").trim() || "Note";
+    try {
+      busy("Getting the pictures ready…");
+      await picturesReady(d);
+      busy(kind === "pdf" ? "Making the PDF…" : "Making the picture…");
+      let rects;
+      if (d.bg.pm) {
+        const n = d.bg.pc || 1, step = d.bg.ph + 28;
+        const all = Array.from({ length: n }, (_, i) => ({ l: 0, t: i * step, w: d.bg.pw, h: d.bg.ph, i }));
+        if (kind === "pdf") rects = all;
+        else { const cy = (H / 2 - view.y) / view.s; rects = [all[clamp(Math.floor(cy / step), 0, n - 1)]]; }
+      } else {
+        const c = contentRect(), m = 24;
+        rects = [{ l: c.l - m, t: c.t - m, w: c.r - c.l + m * 2, h: c.b - c.t + m * 2 }];
+      }
+      if (kind === "png") {
+        const r = rects[0], s = Math.min(2, 8000 / Math.max(r.w, r.h));
+        const blob = await blobOf(renderRect(r, s), "image/png");
+        download(blob, name + (d.bg.pm && (d.bg.pc || 1) > 1 ? " - page " + (r.i + 1) : "") + ".png");
+      } else {
+        const pages = [];
+        for (const r of rects) {
+          const s = Math.min(2.5, 5000 / Math.max(r.w, r.h));   // about 200 dots per inch on a letter page
+          const c = renderRect(r, s);
+          const jpg = new Uint8Array(await (await blobOf(c, "image/jpeg", 0.9)).arrayBuffer());
+          pages.push({ w: r.w, h: r.h, jpg, iw: c.width, ih: c.height });
+        }
+        download(makePdf(pages), name + ".pdf");
+      }
+      busy();
+      toast(d.texts && [...d.texts.values()].some(t => t.pv) ? "Saved to your computer. Private notes were left out." : "Saved to your computer.");
+    } catch (e) { busy(); toast("Couldn't export it: " + ((e && e.message) || e), true); }
+  }
 
   // ======================================================================== start
   $("code").addEventListener("input", () => {

@@ -120,6 +120,8 @@ dialog input,dialog select{width:100%}
 dialog .acts{display:flex;flex-direction:row-reverse;justify-content:flex-start;gap:8px;margin-top:18px}
 dialog p{color:var(--muted);margin:0 0 6px}
 #help{width:min(520px,92vw)}
+.swrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.swrow input[type=color]{width:34px;height:28px;padding:1px}
+#pageDlg input[type=range]{width:100%;padding:0}
 .hp h3{font-size:14px;margin:14px 0 3px;color:var(--ink)}.hp p{line-height:1.5}.hp a{color:var(--blue2)}
 .seg{display:flex;gap:6px}.seg label{flex:1;margin:0;display:flex;gap:6px;align-items:center;justify-content:center;padding:8px;border:1px solid var(--line);border-radius:9px;color:var(--ink);cursor:pointer}
 .seg input{width:auto}
@@ -178,6 +180,8 @@ dialog p{color:var(--muted);margin:0 0 6px}
     <button class="tb" id="toolText" aria-pressed="false" title="Text (T), or double-click the page"><svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14M9 19h6"/></svg></button>
     <button class="tb" id="addPic" title="Add a picture or PDF (or drop / paste it)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></button>
     <input type="file" id="picIn" accept="image/*,application/pdf" multiple hidden>
+    <button class="tb" id="pageBtn" title="Page: paper color, lines, pages"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 19h4"/></svg></button>
+    <button class="tb" id="startBtn" title="Start here: where the big screen starts when this note opens"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="1.5" stroke-dasharray="3 2"/><path d="M10 8.5l4.5 2.5-4.5 2.5z" fill="currentColor"/><path d="M8 21h8"/></svg></button>
     <span class="sep"></span>
     <button class="tb" id="undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>
     <button class="tb" id="redo" title="Redo (Ctrl+Y)" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button>
@@ -211,7 +215,7 @@ dialog p{color:var(--muted);margin:0 0 6px}
       <h1>Your notes, on a big keyboard</h1>
       <p>Connect your phone to open and edit your InkBeam notes here. Every change shows up on your phone right away.</p>
       <p>No phone with you? Make a lesson under <b>On this computer</b> and send it to your phone later.</p>
-      <div class="keys">Double-click the page to type · Drop or paste pictures and PDFs · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</div>
+      <div class="keys">Double-click the page to type · Drag to select · <kbd>Space</kbd>+drag or scroll to move around · Drop or paste pictures and PDFs</div>
     </div></div>
   </div>
 </main>
@@ -231,11 +235,27 @@ dialog p{color:var(--muted);margin:0 0 6px}
     <p>Make a lesson under <b>On this computer</b>. It stays in this browser until you click <b>Send</b> with your phone connected. <b>Save as file</b> keeps a copy.</p>
     <h3>Private notes</h3>
     <p>Select a text box and click <b>Private note</b>. It shows on your phone and here, never on the big screen or students' tablets.</p>
+    <h3>Start here</h3>
+    <p>The <b>▶</b> button puts a frame on the page. When the note opens with a big screen connected, the screen starts right there. Drag its edge to move it, its corner to resize, <kbd>Delete</kbd> to remove it.</p>
     <h3>Good to know</h3>
-    <p>Desk connects over the internet, so your phone needs Wi-Fi or mobile data. Double-click to type, drop or paste pictures and PDFs, <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo. Desk is part of InkBeam Pro, with 60 minutes to try it.</p>
+    <p>Double-click to type. Drag to select, <kbd>Space</kbd>+drag or scroll to move around, <kbd>Ctrl</kbd>+scroll to zoom. Copy, paste and duplicate with <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>V</kbd>, <kbd>D</kbd>. Drop or paste pictures and PDFs. Desk connects over the internet, so your phone needs Wi-Fi or mobile data. It's part of InkBeam Pro, with 60 minutes to try it.</p>
     <p><a href="help.html#desk" target="_blank" rel="noopener">More help</a></p>
   </div>
   <div class="acts"><button class="btn" value="ok" autofocus>Got it</button></div>
+</form></dialog>
+
+<dialog id="pageDlg" aria-labelledby="paget"><form method="dialog">
+  <h2 id="paget">Page</h2>
+  <label>Paper</label><div class="swrow" id="paperSw"></div>
+  <label for="lineType">Lines</label>
+  <select id="lineType"><option value="0">None</option><option value="1">Ruled</option><option value="2">Grid</option><option value="3">Dots</option><option value="4">Graph</option><option value="6">Cornell</option></select>
+  <label>Line color</label><div class="swrow" id="lineSw"></div>
+  <label for="lineSp">Line spacing</label><input type="range" id="lineSp" min="16" max="80" step="2">
+  <label>Layout</label>
+  <div class="seg"><label><input type="radio" name="pm" value="1">Pages</label><label><input type="radio" name="pm" value="0">Endless</label></div>
+  <div id="pagesRow"><label>Pages</label>
+    <div style="display:flex;align-items:center;gap:10px"><button type="button" class="btn ghost small" id="pgLess" aria-label="One page fewer">−</button><b id="pgN">1</b><button type="button" class="btn ghost small" id="pgMore" aria-label="One more page">+</button></div></div>
+  <div class="acts"><button class="btn" value="ok">Done</button></div>
 </form></dialog>
 
 <script src="relay.js"></script>
