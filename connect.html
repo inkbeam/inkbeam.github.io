@@ -57,7 +57,7 @@ button{background:#2196f3}
   <div class="box">
     <h2 style="margin-top:0">Scan with your phone</h2>
     <div id="qr" aria-label="QR code to scan with InkBeam"></div>
-    <p class="muted" id="qrhint">In InkBeam, tap <b>Connect a screen</b> (or open the <b>Monitor</b> panel) and tap <b>Scan</b>.<br>A phone camera works too.</p>
+    <p class="muted" id="qrhint">In InkBeam, tap <b>Connect a screen</b> (or open the <b>Big screen</b> panel) and tap <b>Scan</b>.<br>A phone camera works too.</p>
     <div id="qrmsg"></div>
   </div>
   <div class="box">
@@ -200,7 +200,7 @@ function go(raw) {
     goShort(c); return;
   }
   const url = decode(raw);
-  if (!url) { msg.className = "err"; msg.textContent = "That code doesn't look right. Check it in the Monitor panel on your phone."; return; }
+  if (!url) { msg.className = "err"; msg.textContent = "That code doesn't look right. Check it in the Big screen panel on your phone."; return; }
   opening(url);
 }
 // Shown before leaving for the phone, and still here if the person comes back with Back after
@@ -316,6 +316,10 @@ async function connectWith(u, x) {
   const r = parseX(x);
   if (!r) { if (u) opening(u); return; }
   if (!JOIN) try { localStorage.setItem("inkbeam-relay", JSON.stringify({ x: r.raw })); } catch (e) {}
+  // a student's tablet always joins over the internet: school Wi-Fi often keeps devices apart, and its filter can answer
+  // the phone's Wi-Fi address with its own "Access denied" page, which left the student stuck there (the 4-second
+  // fallback below can't run once the browser has left this page). The class's room costs about the same for 1 or 30.
+  if (JOIN) { why("students join over the internet"); startRelay(r, false); return; }
   if (!u || r.hint === "r") { why(!u ? "the phone has no Wi-Fi address" : "the phone remembers Wi-Fi didn't work on this network"); startRelay(r, false); return; }   // no local address, or the phone knows this network keeps devices apart
   // tried this phone directly in the last 3 minutes and ended up back here: that try failed (Chrome showed
   // "can't be reached"), so don't make the person see that page twice
@@ -526,7 +530,56 @@ function relayState(s, info) {
     "Connect this computer to the same Wi-Fi as your phone (or its hotspot), which is always unlimited. Or get InkBeam Pro for unlimited internet connections.",
     "Back", backToCodes);
 }
+// ---- a student's tablet that lost the class finds it again by itself. Down for 20 s (or the board page says it's
+// stuck): look up the class's beacon (/beacon/<key>, the key worked out from the class key this page already has).
+// If the class's room or code moved (InkBeam restarted, its internet route started over), follow it; if not, start
+// the link over. Only a real removal by the teacher, or the class ending, stops it.
+let joinDownAt = 0, joinFixAt = 0, joinFixing = false, joinRefused = false, joinLastState = "";
+const joinLogWaiting = [];
+/** One line for the teacher's connection log: handed to the board page, which sends it when it reconnects. */
+function jlog(t) {
+  if (!JOIN) return;
+  try { console.info("InkBeam: " + t); } catch (e) {}
+  if (bridge) { try { bridge.postMessage({ ev: "log", t }); return; } catch (e) {} }
+  joinLogWaiting.push(t); if (joinLogWaiting.length > 10) joinLogWaiting.shift();
+}
+async function classBeacon() {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ibclass:" + JOIN.j));
+  const key = Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+  try {
+    const r = await fetch(RELAY_HTTP + "/beacon/" + key, { cache: "no-store", signal: c.signal });
+    if (!r.ok) return null;
+    return parseX((await r.json()).x);
+  } finally { clearTimeout(t); }
+}
+async function joinRecover(why) {
+  if (!JOIN || !relay || joinFixing || joinRefused) return;
+  if (relay.state === "limit" || relay.state === "noclass") return;
+  if (Date.now() - joinFixAt < 15000) return;
+  joinFixing = true; joinFixAt = Date.now();
+  try {
+    let b = null;
+    try { b = await classBeacon(); } catch (e) {}
+    const cur = relay.o;
+    if (b && (b.room !== cur.room || b.pk !== cur.pk || b.code !== cur.code)) {
+      jlog("the class moved: following it");
+      try { sessionStorage.setItem("ib-go", JSON.stringify({ x: b.raw, join: JOIN })); } catch (e) {}
+      location.replace(location.href.split("#")[0]);
+      return;
+    }
+    if (relay.state === "bad") return;   // the code is old and the class didn't say where it went: the message stays
+    jlog("starting the link over (" + why + ")");
+    relay.restart();
+  } finally { joinFixing = false; }
+}
+setInterval(() => {
+  if (JOIN && relay && joinDownAt && Date.now() - joinDownAt > 20000) joinRecover("down " + Math.round((Date.now() - joinDownAt) / 1000) + " s");
+}, 5000);
 function joinRelayState(s, info) {
+  if (s === "open") joinDownAt = 0; else if (!joinDownAt) joinDownAt = Date.now();
+  if (s === "bad" && info === "refused") joinRefused = true;
+  if (s !== joinLastState) { joinLastState = s; jlog("internet link: " + s + (info ? " (" + info + ")" : "")); }
   if (s === "open") { if (!pageLoaded) loadPage(); else rvmsg.style.display = "none"; }
   // the code still points at the class's room but the teacher's phone isn't in it: nearly always a class that ended
   // (its code can outlive it for a while). Say so, and still join by itself if the phone does come back.
@@ -570,6 +623,7 @@ function openBridge(store) {
         if (m.v === null) st.removeItem(m.k); else st.setItem(m.k, String(m.v).slice(0, 20000));
       } catch (e) {}
     } else if (m.op === "reload") window.IB_RELAY.reload();
+    else if (m.op === "stuck") joinRecover("the board page was down for 20 s");
   };
   return ch;
 }
@@ -589,6 +643,7 @@ function loadPage() {
       if (bridge) try { bridge.close(); } catch (e) {}
       bridge = ch.port1;
       try { rvf.contentWindow.postMessage({ ib: "port" }, "*", [ch.port2]); } catch (e) {}
+      for (const t of joinLogWaiting.splice(0)) try { bridge.postMessage({ ev: "log", t }); } catch (e) {}
       try { rvf.focus(); } catch (e) {}
     };
     rvf.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + head) : head + html;
