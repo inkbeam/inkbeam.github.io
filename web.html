@@ -56,14 +56,14 @@ body.sideHidden #side{visibility:hidden}
 .linesoff[hidden]{display:none}
 /* Phone view: the phone's outline on the page, with its color and opacity under the arrow */
 .pbwrap{display:inline-flex;align-items:center;position:relative}
-#pboxPop{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.45);width:230px}
-#pboxPop[hidden]{display:none}
-#pboxPop .pbh{font-weight:600;margin-bottom:8px}
-#pboxColors{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
-#pboxColors button{width:24px;height:24px;border-radius:50%;border:2px solid transparent;padding:0}
-#pboxColors button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--blue2)}
-#pboxPop .pbo{display:flex;align-items:center;gap:8px;font-size:13px}
-#pboxPop .pbo input{flex:1;min-width:0}
+#pboxPop,.pop{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.45);width:230px}
+.pop[hidden]{display:none}
+.pop .pbh{font-weight:600;margin-bottom:8px}
+.pcolors{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+.pcolors button{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.15);padding:0}
+.pcolors button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--blue2)}
+.pop .pbo{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:6px}
+.pop .pbo input[type=range]{flex:1;min-width:0}
 #pboxOpV{width:34px;text-align:right;opacity:.8}
 /* "Current note": the note open on the phone right now, one click away */
 #curNote{margin:0 10px 8px;display:flex;align-items:center;gap:8px;justify-content:flex-start;min-width:0}
@@ -116,7 +116,23 @@ body.sideHidden #side{visibility:hidden}
 .swatch[aria-pressed=true]{border-color:#fff}
 #priv[aria-pressed=true]{background:rgba(255,193,7,.25);color:#ffe08a}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;cursor:default;touch-action:none}
-#stage.pan,#stage.hand{cursor:grab}#stage.panning{cursor:grabbing}#stage.text{cursor:text}
+#stage.pan,#stage.hand{cursor:grab}#stage.panning{cursor:grabbing}#stage.text{cursor:text}#stage.ink{cursor:crosshair}
+/* pen button: the pen's color as a dot */
+#penDot{width:9px;height:9px;border-radius:50%;border:1px solid rgba(255,255,255,.5);margin-left:-2px}
+.psizes{display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap}
+.psizes button[aria-pressed=true]{background:rgba(33,150,243,.28);color:#fff}
+/* Find in note */
+#findBar{position:absolute;top:10px;right:12px;z-index:30;display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 6px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#findBar[hidden]{display:none}
+#findIn{width:200px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 8px;font:inherit}
+#findN{font-size:12px;opacity:.8;min-width:62px;text-align:center}#findN.none{color:#ff8a80;opacity:1}
+/* several notes picked */
+.row.picked{background:rgba(33,150,243,.22)}
+.row.fold.dropin{outline:2px dashed var(--blue2);outline-offset:-2px;background:rgba(33,150,243,.12)}
+#bulk{display:flex;align-items:center;gap:6px;margin:0 10px 8px;padding:6px 8px;border-radius:9px;background:rgba(33,150,243,.15);border:1px solid rgba(33,150,243,.4);font-size:13px}
+#bulk[hidden]{display:none}#bulkN{flex:1;font-weight:600}
+.keys h3{margin:12px 0 4px;font-size:13px;opacity:.75;text-transform:uppercase;letter-spacing:.04em}
+.keys p{margin:3px 0;font-size:14px}
 #cv{position:absolute;inset:0;display:block}
 #edit{position:absolute;margin:0;padding:0;border:1.5px dashed var(--blue);background:rgba(255,255,255,.7);outline:none;resize:none;overflow:hidden;white-space:pre;line-height:1.17;color:#202124;z-index:5;min-width:20px}
 #edit.wrap{white-space:pre-wrap;overflow-wrap:break-word}
@@ -194,6 +210,7 @@ dialog p{color:var(--muted);margin:0 0 6px}
       <button class="btn small" id="newNote">+ Note</button>
       <button class="btn ghost small" id="newFolder" title="New folder">+ Folder</button>
     </div>
+    <div id="bulk" hidden><span id="bulkN"></span><button class="btn small" id="bulkMove">Move to…</button><button class="btn ghost small danger" id="bulkDel">Trash</button><button class="btn ghost small" id="bulkX" aria-label="Stop picking">✕</button></div>
     <button id="curNote" class="btn small" hidden title="Open the note that's open on your phone now"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg><span>Current note</span><b id="curNoteN"></b></button>
     <div class="list" id="phoneList" role="tree" aria-label="Notes on your phone"></div>
   </section>
@@ -217,6 +234,15 @@ dialog p{color:var(--muted);margin:0 0 6px}
     <button class="tb" id="selMode" title="How Select picks things" hidden style="font-size:13px;font-weight:600;gap:4px"><span id="selModeT">Box</span><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></button>
     <button class="tb" id="toolText" aria-pressed="false" title="Text (T), or double-click the page"><svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14M9 19h6"/></svg></button>
     <button class="tb" id="addPic" title="Add a picture or PDF (or drop / paste it)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></button>
+    <span class="pbwrap"><button class="tb" id="toolPen" aria-pressed="false" title="Draw (P): mouse, pen tablet or touchscreen"><svg viewBox="0 0 24 24"><path d="M4 20l4.5-1 10-10a2.1 2.1 0 00-3-3l-10 10z"/><path d="M14 7l3 3"/></svg><span id="penDot"></span></button><button class="tb" id="penMenu" title="Pen color and size" aria-label="Pen color and size" style="min-width:22px;padding:0 3px"><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></button></span>
+    <div id="penPop" class="pop" hidden>
+      <div class="pbh">Pen</div>
+      <div id="penColors" class="pcolors"></div>
+      <div id="penSizes" class="psizes"></div>
+      <label class="pbo"><input type="checkbox" id="penHl"> Highlighter</label>
+    </div>
+    <button class="tb" id="toolErase" aria-pressed="false" title="Eraser (E): rubs out whole lines"><svg viewBox="0 0 24 24"><path d="M7 21h12"/><path d="M5.5 15.5l9-9a2 2 0 012.8 0l2.2 2.2a2 2 0 010 2.8L13 18H8z"/><path d="M9.5 11.5l5 5"/></svg></button>
+    <button class="tb" id="toolLaser" aria-pressed="false" title="Laser pointer (L): points on the big screen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.5 2.5M16.5 16.5L19 19M19 5l-2.5 2.5M7.5 16.5L5 19"/></svg></button>
     <input type="file" id="picIn" accept="image/*,application/pdf" multiple hidden>
     <button class="tb" id="pageBtn" title="Page: paper color, lines, pages"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 19h4"/></svg></button>
     <button class="tb" id="startBtn" title="Start here: where the big screen starts when this note opens"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="1.5" stroke-dasharray="3 2"/><path d="M10 8.5l4.5 2.5-4.5 2.5z" fill="currentColor"/><path d="M8 21h8"/></svg></button>
@@ -230,10 +256,14 @@ dialog p{color:var(--muted);margin:0 0 6px}
     <button class="tb" id="fitAll" title="Fit all: see the whole note (Ctrl 0)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Fit all</button>
     <span class="sep"></span>
     <span class="pbwrap"><button class="tb" id="pbox" aria-pressed="false" title="Show what your phone shows (an outline on the page)"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg>Phone view</button><button class="tb" id="pboxMenu" title="Outline color and opacity" aria-label="Phone outline color and opacity" style="min-width:22px;padding:0 3px"><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></button></span>
-    <div id="pboxPop" hidden>
+    <div id="pboxPop" class="pop" hidden>
       <div class="pbh">Phone outline</div>
-      <div id="pboxColors"></div>
+      <div id="pboxColors" class="pcolors"></div>
       <label class="pbo">Opacity <input type="range" id="pboxOp" min="15" max="100" step="5"><span id="pboxOpV"></span></label>
+      <label class="pbo"><input type="checkbox" id="pboxFollow"> Follow my phone</label>
+      <button type="button" class="btn ghost small" id="pboxGo" style="margin-top:6px;width:100%">Go to my phone's view</button>
+      <div class="pbh" style="margin-top:12px">Big screen</div>
+      <label class="pbo"><input type="checkbox" id="pboxBs"> Show the big screen (drag it to move it)</label>
     </div>
     <button class="tb" id="noteMore" title="More">⋯</button>
   </div>
@@ -253,6 +283,7 @@ dialog p{color:var(--muted);margin:0 0 6px}
     <button class="tb" id="delSel" title="Delete (Del)"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
   </div>
     <canvas id="cv"></canvas>
+    <div id="findBar" hidden><input id="findIn" type="search" placeholder="Find in this note" aria-label="Find in this note"><span id="findN"></span><button class="tb" id="findPrev" title="Previous (Shift+Enter)">‹</button><button class="tb" id="findNext" title="Next (Enter)">›</button><button class="tb" id="findX" title="Close (Esc)">✕</button></div>
     <textarea id="edit" hidden spellcheck="true"></textarea>
     <div id="drop" hidden>Drop pictures or PDFs here</div>
     <div id="busy" hidden></div>
@@ -268,6 +299,23 @@ dialog p{color:var(--muted);margin:0 0 6px}
 
 <div id="menu" hidden role="menu"></div>
 <div id="toast" hidden role="status"></div>
+
+<dialog id="keys" aria-labelledby="keyst"><form method="dialog">
+  <h2 id="keyst">Keyboard shortcuts</h2>
+  <div class="keys">
+    <h3>Tools</h3>
+    <p><kbd>H</kbd> Hand (move around)</p><p><kbd>V</kbd> Select</p><p><kbd>T</kbd> Text</p><p><kbd>P</kbd> Pen</p><p><kbd>E</kbd> Eraser</p><p><kbd>L</kbd> Laser pointer</p>
+    <h3>Editing</h3>
+    <p><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo</p><p><kbd>Ctrl</kbd>+<kbd>Y</kbd> Redo</p><p><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> Copy, paste</p><p><kbd>Ctrl</kbd>+<kbd>D</kbd> Duplicate</p>
+    <p><kbd>Ctrl</kbd>+<kbd>A</kbd> Select all</p><p><kbd>Del</kbd> Delete</p><p><kbd>Enter</kbd> Edit the selected text</p><p><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Nudge (<kbd>Shift</kbd>: further)</p>
+    <p><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd> Bold, italic, underline</p><p><kbd>Esc</kbd> Let go</p>
+    <h3>Moving around</h3>
+    <p><kbd>Space</kbd>+drag Move around</p><p><kbd>Ctrl</kbd>+scroll Zoom</p><p><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> Zoom in, out</p><p><kbd>Ctrl</kbd>+<kbd>0</kbd> Fit all</p>
+    <h3>More</h3>
+    <p><kbd>Ctrl</kbd>+<kbd>F</kbd> Find in this note</p><p><kbd>Ctrl</kbd>+<kbd>\</kbd> Hide or show the notes list</p><p><kbd>Ctrl</kbd>+click Pick several notes</p><p><kbd>?</kbd> This list</p>
+  </div>
+  <div class="acts"><button class="btn" value="ok" autofocus>Close</button></div>
+</form></dialog>
 
 <dialog id="dlg"><form method="dialog" id="dlgf"><h2 id="dlgt"></h2><div id="dlgb"></div>
   <div class="acts"><button class="btn" value="ok" id="dlgok">OK</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div></form></dialog>
@@ -285,6 +333,7 @@ dialog p{color:var(--muted);margin:0 0 6px}
     <p>The <b>▶</b> button puts a frame on the page. When the note opens with a big screen connected, the screen starts right there. Drag its edge to move it, its corner to resize, <kbd>Delete</kbd> to remove it.</p>
     <h3>Good to know</h3>
     <p>Drag the page to move around (the hand), or scroll. <kbd>Ctrl</kbd>+scroll zooms. <b>Select</b> picks things the same ways as the app: Box, Lasso, Window or Chain. Double-click to type. Copy, paste and duplicate with <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>V</kbd>, <kbd>D</kbd>. Drop or paste pictures and PDFs. InkBeam Web connects over the internet, so your phone needs Wi-Fi or mobile data. It's part of InkBeam Pro, with 60 minutes to try it.</p>
+    <p>Draw with the <b>Pen</b> (a mouse, pen tablet or touchscreen), rub lines out with the <b>Eraser</b>, and point at the big screen with the <b>Laser</b>. <b>Phone view</b> shows what your phone and the big screen show; drag the big screen's frame to move it. <kbd>Ctrl</kbd>+<kbd>F</kbd> finds text in a note. Press <kbd>?</kbd> for every shortcut.</p>
     <p><a href="help.html#desk" target="_blank" rel="noopener">More help</a></p>
   </div>
   <div class="acts"><button class="btn" value="ok" autofocus>Got it</button></div>
@@ -306,5 +355,5 @@ dialog p{color:var(--muted);margin:0 0 6px}
 </form></dialog>
 
 <script src="relay.js"></script>
-<script src="desk.js?v=9"></script>
+<script src="desk.js?v=11"></script>
 </body></html>
