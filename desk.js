@@ -2036,7 +2036,7 @@
   async function loadDrafts() { try { drafts = (await idb.all("drafts")) || []; } catch (_) { drafts = []; } drafts.sort((a, b) => b.modified - a.modified); renderDrafts(); draftBanner(); }
   function renderDrafts() {
     const box = $("draftList"); box.innerHTML = "";
-    if (!drafts.length) { box.innerHTML = '<div class="empty">Nothing here yet. Make a lesson with + Lesson.</div>'; return; }
+    if (!drafts.length) { box.innerHTML = '<div class="empty">Nothing here yet. Make one with New Note.</div>'; return; }
     for (const dr of drafts) {
       const r = document.createElement("div");
       r.className = "row" + (doc && doc.kind === "draft" && doc.id === dr.id ? " sel" : ""); r.tabIndex = 0;
