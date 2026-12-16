@@ -216,6 +216,8 @@
         this.stopped = true; const w = this.ws; this.ws = null; if (w) try { w.close(); } catch (_) {}
         this.dropSocket(); this.setState("bad", "code"); return;
       }
+      // the phone says this computer could reach it over Wi-Fi now: the connect page decides whether to switch
+      if (line.startsWith('{"t":"wifi"')) { try { const m = JSON.parse(line); if (this.o.onWifi) this.o.onWifi(m, this.myIp || ""); } catch (_) {} return; }
       // everything else is for the monitor page
       if (this.sock && this.sock.live) this.sock.deliver(line);
       else this.early.push(line);

@@ -14,7 +14,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:400 14px/1.45 var(--sans);overflow:hidden;display:grid;grid-template-rows:52px 1fr;grid-template-columns:288px 1fr;grid-template-areas:"top top" "side main"}
+body{background:var(--bg);color:var(--ink);font:400 14px/1.45 var(--sans);overflow:hidden;display:grid;grid-template-rows:52px 1fr;grid-template-columns:var(--sideW,288px) 1fr;grid-template-areas:"top top" "side main"}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
 input,select{font:inherit;color:var(--ink);background:#0b1524;border:1px solid var(--line);border-radius:8px;padding:6px 9px}
@@ -36,7 +36,13 @@ input,select{font:inherit;color:var(--ink);background:#0b1524;border:1px solid v
 #trypill.last{background:var(--red);border-color:#ff8a80}
 #top .grow{flex:1}
 /* side */
-#side{grid-area:side;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--panel);min-height:0}
+#side{grid-area:side;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--panel);min-height:0;min-width:0;position:relative}
+/* drag the side list's right edge to make it wider or narrower (double-click: back to normal) */
+#sideGrip{position:absolute;top:0;right:-4px;bottom:0;width:8px;cursor:col-resize;z-index:5;touch-action:none}
+#sideGrip:hover,#sideGrip.on{background:rgba(33,150,243,.45)}
+#sideBtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+body.sideHidden{grid-template-columns:0 1fr}
+body.sideHidden #side{visibility:hidden}
 #tabs{display:flex;padding:10px 10px 0;gap:4px}
 #tabs button{flex:1;padding:8px 6px;border-radius:9px 9px 0 0;color:var(--muted);font-weight:600;border-bottom:2px solid transparent}
 #tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--blue)}
@@ -127,11 +133,13 @@ dialog p{color:var(--muted);margin:0 0 6px}
 .hp h3{font-size:14px;margin:14px 0 3px;color:var(--ink)}.hp p{line-height:1.5}.hp a{color:var(--blue2)}
 .seg{display:flex;gap:6px}.seg label{flex:1;margin:0;display:flex;gap:6px;align-items:center;justify-content:center;padding:8px;border:1px solid var(--line);border-radius:9px;color:var(--ink);cursor:pointer}
 .seg input{width:auto}
-@media (max-width:760px){body{grid-template-columns:1fr;grid-template-areas:"top" "main"}#side{display:none}}
+/* narrow window: the list slides over the page instead of disappearing (☰ opens and closes it) */
+@media (max-width:760px){body,body.sideHidden{grid-template-columns:1fr;grid-template-areas:"top" "main"}#side{position:fixed;top:52px;left:0;bottom:0;width:min(320px,88vw);z-index:40;box-shadow:6px 0 24px rgba(0,0,0,.5);visibility:visible}body:not(.sideOpen) #side{display:none}#sideGrip{display:none}#brand span{display:none}}
 </style>
 </head>
 <body>
 <header id="top">
+  <button id="sideBtn" class="btn ghost small" title="Show or hide the notes list" aria-label="Show or hide the notes list"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div id="brand"><img src="favicon.svg" alt="">InkBeam <span>Web</span></div>
   <span id="conn" class="pill"><span class="dot"></span><span id="connt">Not connected</span></span>
   <span id="trypill" class="pill" hidden title="InkBeam Web is part of Pro. Free includes one hour to try it."></span>
@@ -142,6 +150,7 @@ dialog p{color:var(--muted);margin:0 0 6px}
 </header>
 
 <aside id="side">
+  <div id="sideGrip" title="Drag to resize"></div>
   <div id="tabs" role="tablist">
     <button role="tab" id="tabPhone" aria-selected="true" aria-controls="panePhone">On phone</button>
     <button role="tab" id="tabDrafts" aria-selected="false" aria-controls="paneDrafts">On this computer</button>

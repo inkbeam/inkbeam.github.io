@@ -158,7 +158,7 @@
       sock.onmessage = e => onLine(e.data);
       sock.onclose = () => { if (phone) phone.ok = false; if (doc && doc.kind === "phone") setReadOnly(true); };
       setConn("wait", "Waiting for your phone…");
-    } else if (s === "waiting") { setConn("wait", "Waiting for your phone"); $("cmsg").textContent = "Open InkBeam on your phone. If nothing happens, tap Connect a screen there."; if (phone) phone.ok = false; if (doc && doc.kind === "phone") setReadOnly(true); }
+    } else if (s === "waiting") { setConn("wait", "Waiting for your phone"); $("connectCard").hidden = false; $("reconnect").hidden = true; showSide(); $("cmsg").textContent = "Open InkBeam on your phone. If nothing happens, tap Connect a screen there."; if (phone) phone.ok = false; if (doc && doc.kind === "phone") setReadOnly(true); }
     else if (s === "connecting") { if (!phone || !phone.ok) setConn("wait", "Connecting…"); }
     else if (s === "bad") {
       LS.removeItem("desk.phone"); stop();
@@ -253,11 +253,35 @@
   // ======================================================================== side lists
   let phoneLs = null, openFolders = new Set(JSON.parse(LS.getItem("desk.open") || "[]"));
   function showConnect() {
+    showSide();
     $("connectCard").hidden = false; $("phoneTools").hidden = true; $("phoneList").innerHTML = "";
     let saved = null; try { saved = JSON.parse(LS.getItem("desk.phone") || "null"); } catch (_) {}
     $("reconnect").hidden = !(saved && parseX(saved.x));
   }
   function showPhone() { $("connectCard").hidden = true; $("phoneTools").hidden = false; renderPhoneList(); }
+  // the side list: drag its edge to resize, ☰ hides or shows it (on a narrow window it slides over the page)
+  const narrow = () => matchMedia("(max-width:760px)").matches;
+  function showSide() { if (narrow()) document.body.classList.add("sideOpen"); else document.body.classList.remove("sideHidden"); }
+  (() => {
+    const b = document.body, root = document.documentElement;
+    const setW = w => { w = Math.round(Math.max(220, Math.min(w, Math.max(240, innerWidth * 0.6)))); b.style.setProperty("--sideW", w + "px"); return w; };
+    const saved = +LS.getItem("desk.sideW"); if (saved) setW(saved);
+    if (LS.getItem("desk.sideHidden") === "1") b.classList.add("sideHidden");
+    $("sideBtn").onclick = () => {
+      if (narrow()) { b.classList.toggle("sideOpen"); return; }
+      const h = b.classList.toggle("sideHidden"); LS.setItem("desk.sideHidden", h ? "1" : "0");
+    };
+    const g = $("sideGrip");
+    g.addEventListener("pointerdown", e => {
+      e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add("on");
+      const move = ev => setW(ev.clientX);
+      const up = ev => { g.classList.remove("on"); g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up); LS.setItem("desk.sideW", String(setW(ev.clientX))); window.dispatchEvent(new Event("resize")); };
+      g.addEventListener("pointermove", move); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
+    });
+    g.ondblclick = () => { b.style.removeProperty("--sideW"); LS.removeItem("desk.sideW"); window.dispatchEvent(new Event("resize")); };
+    // tapping a note in the slid-over list closes it, so the note shows
+    $("side").addEventListener("click", e => { if (narrow() && e.target.closest(".list .row:not(.fold)") && !e.target.closest(".more")) b.classList.remove("sideOpen"); });
+  })();
 
   function renderPhoneList() {
     const box = $("phoneList");

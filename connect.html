@@ -430,6 +430,20 @@ function cookieStore(room) {
     },
   };
 }
+// Connected over the internet, and now the phone and this computer are on the same network (the phone joined the
+// Wi-Fi mid-session): hop to Wi-Fi. The phone sends its local address with a one-time switch token, so it lets this
+// screen straight in without asking again. If Wi-Fi doesn't answer in 2 seconds, it comes back over the internet
+// (and the phone remembers this network keeps devices apart). At most once every 10 minutes.
+function wifiSwitch(m, mine, r) {
+  if (JOIN || !m || typeof m.u !== "string" || !/^http:\/\/[0-9.]+:[0-9]{2,5}\/[0-9]{6}#sw=[A-Za-z0-9]{16}$/.test(m.u)) return;
+  if (!mine || mine !== m.ip) return;   // not on the same network (yet)
+  try {
+    const t = +(sessionStorage.getItem("ib-sw") || 0);
+    if (Date.now() - t < 600000) return;
+    sessionStorage.setItem("ib-sw", String(Date.now()));
+  } catch (e) { return; }
+  tryDirect(m.u, r);
+}
 function startRelay(r, df) {
   if (relay) return;
   try { sessionStorage.removeItem("ib-try"); } catch (e) {}
@@ -443,6 +457,7 @@ function startRelay(r, df) {
     device: () => store.get("ibd"),
     onState: (s, info) => relayState(s, info),
     onQuota: (left, run) => { if (JOIN) return; quota = { left, run, at: Date.now() }; drawBadge(); },
+    onWifi: (m, mine) => wifiSwitch(m, mine, r),
   });
   const urls = new Map();
   window.IB_RELAY = {
