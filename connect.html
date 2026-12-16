@@ -304,19 +304,19 @@ async function connectWith(u, x) {
   const r = parseX(x);
   if (!r) { if (u) opening(u); return; }
   if (!JOIN) try { localStorage.setItem("inkbeam-relay", JSON.stringify({ x: r.raw })); } catch (e) {}
-  if (!u || r.hint === "r") { startRelay(r, false); return; }   // no local address, or the phone knows this network keeps devices apart
+  if (!u || r.hint === "r") { why(!u ? "the phone has no Wi-Fi address" : "the phone remembers Wi-Fi didn't work on this network"); startRelay(r, false); return; }   // no local address, or the phone knows this network keeps devices apart
   // tried this phone directly in the last 3 minutes and ended up back here: that try failed (Chrome showed
   // "can't be reached"), so don't make the person see that page twice
   try {
     const p = JSON.parse(localStorage.getItem("ib-direct") || "null");
-    if (p && p.room === r.room && Date.now() - p.t < 180000) { localStorage.removeItem("ib-direct"); startRelay(r, true); return; }
+    if (p && p.room === r.room && Date.now() - p.t < 180000) { localStorage.removeItem("ib-direct"); why("Wi-Fi was just tried and didn't answer"); startRelay(r, true); return; }
   } catch (e) {}
   outMsg().className = "";
   outMsg().innerHTML = 'Connecting…<span class="hint"><b>See "This site can\'t be reached"?</b> Press Back: it connects over the internet instead.</span>';
   const mine = await myIp();
   // on different networks: direct can't work. Only when both are the same kind of address ("4…" IPv4 or "6…" IPv6
   // network): one on each tells nothing, so Wi-Fi is tried first
-  if (mine && r.ip && /^[46]/.test(mine) && mine[0] === r.ip[0] && mine !== r.ip) { startRelay(r, false); return; }
+  if (mine && r.ip && /^[46]/.test(mine) && mine[0] === r.ip[0] && mine !== r.ip) { why("this computer and the phone look like they're on different networks"); startRelay(r, false); return; }
   tryDirect(u, r);
 }
 // The phone directly, for up to 2 seconds (on a normal network it answers in well under one). If this page is still
@@ -338,7 +338,7 @@ try {
   sessionStorage.removeItem("ib-go");
   const r = go && parseX(go.x);
   if (go && go.join && /^[A-Za-z0-9]{16}$/.test(go.join.j || "")) JOIN = go.join;   // a student joining: still a student over the internet
-  if (r) setTimeout(() => startRelay(r, !!go.df), 0);
+  if (r) { if (go.df) why("the phone didn't answer over Wi-Fi within 2 seconds"); setTimeout(() => startRelay(r, !!go.df), 0); }
 } catch (e) {}
 // Back here from a "can't be reached" page (the direct try failed fast): go over the internet straight away
 window.addEventListener("pageshow", e => {
@@ -348,7 +348,7 @@ window.addEventListener("pageshow", e => {
   if (t && Date.now() - t.t < 60000 && (e.persisted || (nav && nav.type === "back_forward"))) {
     if (t.join && /^[A-Za-z0-9]{16}$/.test(t.join.j || "")) JOIN = t.join;
     const r = parseX(t.x);
-    if (r) startRelay(r, true);
+    if (r) { why("the browser couldn't open the phone's Wi-Fi address"); startRelay(r, true); }
   }
 });
 
@@ -409,7 +409,11 @@ function slowNote() {
     "<b>inkbeam.app</b> and <b>relay.inkbeam.app</b>. Still trying… <a href=\"network.html\">What to send IT</a>";
 }
 const rvf = document.getElementById("rvf"), rvmsg = document.getElementById("rvmsg"), badge = document.getElementById("rvbadge");
+// why this computer went over the internet instead of Wi-Fi: shown while connecting, kept in the console and on the badge's tooltip
+let whyText = "";
+function why(t) { whyText = t; try { console.info("InkBeam: over the internet because " + t); localStorage.setItem("ib-why", t); } catch (e) {} }
 function relayMsg(title, text, button, act) {
+  if (whyText && /internet/i.test(title || "")) text = (text ? text + " " : "") + "(Not Wi-Fi: " + whyText + ".)";
   rvmsg.style.display = "flex";
   document.getElementById("rvt").textContent = title;
   document.getElementById("rvm").textContent = text || "";
