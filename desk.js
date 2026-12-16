@@ -277,6 +277,9 @@
       if (narrow()) { b.classList.toggle("sideOpen"); return; }
       const h = b.classList.toggle("sideHidden"); LS.setItem("desk.sideHidden", h ? "1" : "0");
     };
+    // « on the list itself hides it; ☰ (top left) or Ctrl+\ brings it back
+    $("sideMin").onclick = () => { if (narrow()) { b.classList.remove("sideOpen"); return; } b.classList.add("sideHidden"); LS.setItem("desk.sideHidden", "1"); };
+    document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "\\") { e.preventDefault(); $("sideBtn").click(); } });
     const g = $("sideGrip");
     g.addEventListener("pointerdown", e => {
       e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add("on");

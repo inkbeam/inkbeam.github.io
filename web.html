@@ -40,6 +40,9 @@ input,select{font:inherit;color:var(--ink);background:#0b1524;border:1px solid v
 /* drag the side list's right edge to make it wider or narrower (double-click: back to normal) */
 #sideGrip{position:absolute;top:0;right:-4px;bottom:0;width:8px;cursor:col-resize;z-index:5;touch-action:none}
 #sideGrip:hover,#sideGrip.on{background:rgba(33,150,243,.45)}
+#sideMin{margin-left:auto;align-self:center;padding:0 6px;min-width:0}
+#sideMin svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.sideHidden #sideBtn{color:var(--blue2)}
 #sideBtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 body.sideHidden{grid-template-columns:0 1fr}
 body.sideHidden #side{visibility:hidden}
@@ -174,6 +177,7 @@ dialog p{color:var(--muted);margin:0 0 6px}
   <div id="tabs" role="tablist">
     <button role="tab" id="tabPhone" aria-selected="true" aria-controls="panePhone">On phone</button>
     <button role="tab" id="tabDrafts" aria-selected="false" aria-controls="paneDrafts">On this computer</button>
+    <button id="sideMin" class="btn ghost small" title="Hide this list (Ctrl+\)" aria-label="Hide the notes list"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/><path d="M20 5v14" opacity=".55"/></svg></button>
   </div>
   <div id="banner" hidden><span id="bannert"></span><button class="btn small" id="sendAll">Send</button></div>
 
