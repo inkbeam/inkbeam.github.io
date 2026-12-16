@@ -126,7 +126,40 @@
     }
   }
 
+  // ---- scan to connect: the same one-time session as inkbeam.app/connect. The phone's Scan sends its details to the
+  // relay (/session/<id>, read once); this page asks every 2 seconds while it's showing and the phone isn't connected.
+  let qrPoll = 0, qrTimer = 0, qrSid = "";
+  function stopQr() { clearInterval(qrPoll); clearTimeout(qrTimer); qrPoll = 0; qrSid = ""; }
+  function startQr() {
+    stopQr();
+    const box = $("qrBox");
+    if (typeof qrcode !== "function") { box.hidden = true; $("codeOnly").hidden = false; return; }   // offline: the code still works
+    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    const sid = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => abc[b % abc.length]).join("");
+    try {
+      const q = qrcode(0, "M"); q.addData("https://inkbeam.app/connect#s=" + sid); q.make();
+      $("webqr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    } catch (e) { box.hidden = true; $("codeOnly").hidden = false; return; }
+    box.hidden = false; $("codeOnly").hidden = true;
+    qrSid = sid;
+    qrPoll = setInterval(async () => {
+      if (document.hidden || relay || qrSid !== sid) return;
+      try {
+        const res = await fetch(RELAY_HTTP + "/session/" + sid, { cache: "no-store" });
+        if (!res.ok || qrSid !== sid) return;
+        const v = await res.json();
+        const r = parseX(v && v.x);
+        stopQr();
+        if (!r) { $("cmsg").className = "err"; $("cmsg").textContent = "This phone can't connect over the internet. Check InkBeam is up to date and online."; startQr(); return; }
+        LS.setItem("desk.phone", JSON.stringify({ x: r.raw }));
+        start(r);
+      } catch (_) {}
+    }, 2000);
+    qrTimer = setTimeout(() => { if (!relay) startQr(); }, 10 * 60 * 1000);   // a fresh code every 10 minutes
+  }
+
   function start(r) {
+    stopQr(); $("qrBox").hidden = true; $("codeOnly").hidden = false;   // connecting: the code box stays for a retry
     stop(true);
     phone = { x: r.raw, room: r.room, ok: false, pro: false, left: -1, cur: "" };
     $("cmsg").className = ""; $("cmsg").textContent = "Connecting…";
@@ -271,8 +304,9 @@
     $("connectCard").hidden = false; $("phoneTools").hidden = true; $("phoneList").innerHTML = "";
     let saved = null; try { saved = JSON.parse(LS.getItem("desk.phone") || "null"); } catch (_) {}
     $("reconnect").hidden = !(saved && parseX(saved.x));
+    if (!relay) startQr();
   }
-  function showPhone() { $("connectCard").hidden = true; $("phoneTools").hidden = false; renderPhoneList(); }
+  function showPhone() { stopQr(); $("connectCard").hidden = true; $("phoneTools").hidden = false; renderPhoneList(); }
 
   // the side list: drag its edge to resize, ☰ hides or shows it (on a narrow window it slides over the page)
   const narrow = () => matchMedia("(max-width:760px)").matches;

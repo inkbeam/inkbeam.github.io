@@ -93,6 +93,10 @@ body.sideHidden #side{visibility:hidden}
 .card p{margin:0 0 10px;color:var(--muted)}
 #code{font:600 26px ui-monospace,Consolas,monospace;letter-spacing:.18em;text-align:center;text-transform:uppercase;width:100%;padding:8px}
 #cmsg{min-height:1.4em;margin-top:8px;color:var(--muted)}
+/* scan to connect: a white card around the code, so phone cameras read it */
+#webqr{display:flex;justify-content:center;margin:4px 0 10px}
+#webqr svg{width:176px;height:176px;background:#fff;border-radius:10px;padding:6px;box-sizing:content-box;image-rendering:pixelated}
+.card p.orline{text-align:center;font-size:13px;margin:0 0 8px}
 #cmsg.err{color:#f28b82}
 #banner{margin:10px;padding:10px 12px;border-radius:10px;background:rgba(33,150,243,.16);border:1px solid rgba(100,181,246,.4);display:flex;gap:8px;align-items:center}
 #banner[hidden]{display:none}
@@ -200,7 +204,12 @@ dialog p{color:var(--muted);margin:0 0 6px}
   <section class="pane" id="panePhone" role="tabpanel">
     <div id="connectCard" class="card">
       <h3>Connect your phone</h3>
-      <p>In InkBeam on your phone, tap <b>Connect a screen</b>, then type the 3-character code.</p>
+      <div id="qrBox" hidden>
+        <p>In InkBeam on your phone, tap <b>Connect a screen</b>, then <b>Scan</b>:</p>
+        <div id="webqr" aria-label="QR code to scan with InkBeam"></div>
+        <p class="orline">or type the 3-character code</p>
+      </div>
+      <p id="codeOnly">In InkBeam on your phone, tap <b>Connect a screen</b>, then type the 3-character code.</p>
       <input id="code" maxlength="3" autocomplete="off" spellcheck="false" placeholder="ABC" aria-label="Code from your phone">
       <div id="cmsg"></div>
       <button id="reconnect" class="btn ghost small" style="margin-top:8px" hidden>Reconnect to my phone</button>
@@ -354,6 +363,7 @@ dialog p{color:var(--muted);margin:0 0 6px}
   <div class="acts"><button class="btn" value="ok">Done</button></div>
 </form></dialog>
 
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="relay.js"></script>
-<script src="desk.js?v=11"></script>
+<script src="desk.js?v=12"></script>
 </body></html>
