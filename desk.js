@@ -197,6 +197,11 @@
         stop(); $("cmsg").className = "err"; $("cmsg").textContent = why; toast(why, true, 9000);
         return;
       }
+      // what the phone shows of its open note (Phone view outline): a big-screen message, not a "dk" one
+      if (m.t === "vp") {
+        if (typeof m.x === "number" && typeof m.w === "number") { phoneVp = { id: phone ? phone.cur : "", x: m.x, y: m.y, w: m.w, h: m.h }; if (pbox.on) dirty = true; }
+        return;
+      }
       if (doc && doc.kind === "phone" && doc.live) live(m);
       return;
     }
@@ -228,9 +233,6 @@
         if (doc && doc.kind === "phone") { doc.live = doc.id === phone.cur; whereText(); }
         break;
       case "doc": gotDoc(m); break;
-      case "vp":   // what the phone shows of its open note (Phone view outline)
-        if (typeof m.x === "number" && typeof m.w === "number") { phoneVp = { id: phone ? phone.cur : "", x: m.x, y: m.y, w: m.w, h: m.h }; if (pbox.on) dirty = true; }
-        break;
       case "gone": if (doc && doc.kind === "phone" && doc.id === m.id) { closeDoc(); toast("That note was moved to Trash on the phone."); } break;
       case "upd": { const u = uploads.get(m.u); if (u) { uploads.delete(m.u); m.err ? u.reject(new Error(m.err)) : u.resolve(m); } break; }
       case "ack": case "made": case "tpld": { const p = pending.get(m.q); if (p) { pending.delete(m.q); p.resolve(m); } break; }

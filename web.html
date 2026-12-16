@@ -54,7 +54,7 @@ body.sideHidden #side{visibility:hidden}
 .tools{display:flex;gap:6px;padding:10px;flex-wrap:wrap}
 .linesoff{margin:6px 0 2px;padding:7px 10px;border-radius:8px;background:rgba(255,169,77,.14);border:1px solid rgba(255,169,77,.45);color:#ffd8a8;font-size:13px}
 .linesoff[hidden]{display:none}
-/* Phone view: the phone's outline on the page, with its color and see-through under the arrow */
+/* Phone view: the phone's outline on the page, with its color and opacity under the arrow */
 .pbwrap{display:inline-flex;align-items:center;position:relative}
 #pboxPop{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.45);width:230px}
 #pboxPop[hidden]{display:none}
@@ -229,11 +229,11 @@ dialog p{color:var(--muted);margin:0 0 6px}
     <button class="tb" id="zoomIn" title="Zoom in (Ctrl +)"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
     <button class="tb" id="fitAll" title="Fit all: see the whole note (Ctrl 0)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Fit all</button>
     <span class="sep"></span>
-    <span class="pbwrap"><button class="tb" id="pbox" aria-pressed="false" title="Show what your phone shows (an outline on the page)"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg>Phone view</button><button class="tb" id="pboxMenu" title="Outline color and see-through" aria-label="Phone outline color and see-through" style="min-width:22px;padding:0 3px"><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></button></span>
+    <span class="pbwrap"><button class="tb" id="pbox" aria-pressed="false" title="Show what your phone shows (an outline on the page)"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg>Phone view</button><button class="tb" id="pboxMenu" title="Outline color and opacity" aria-label="Phone outline color and opacity" style="min-width:22px;padding:0 3px"><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></button></span>
     <div id="pboxPop" hidden>
       <div class="pbh">Phone outline</div>
       <div id="pboxColors"></div>
-      <label class="pbo">See-through <input type="range" id="pboxOp" min="15" max="100" step="5"><span id="pboxOpV"></span></label>
+      <label class="pbo">Opacity <input type="range" id="pboxOp" min="15" max="100" step="5"><span id="pboxOpV"></span></label>
     </div>
     <button class="tb" id="noteMore" title="More">⋯</button>
   </div>
@@ -306,5 +306,5 @@ dialog p{color:var(--muted);margin:0 0 6px}
 </form></dialog>
 
 <script src="relay.js"></script>
-<script src="desk.js"></script>
+<script src="desk.js?v=9"></script>
 </body></html>
