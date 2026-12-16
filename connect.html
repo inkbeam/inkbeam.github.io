@@ -453,10 +453,13 @@ function cookieStore(room) {
 // (and the phone remembers this network keeps devices apart). At most once every 10 minutes.
 function wifiSwitch(m, mine, r) {
   if (JOIN || !m || typeof m.u !== "string" || !/^http:\/\/[0-9.]+:[0-9]{2,5}\/[0-9]{6}#sw=[A-Za-z0-9]{16}$/.test(m.u)) return;
-  if (!mine || mine !== m.ip) return;   // not on the same network (yet)
+  // same network: try Wi-Fi. One on IPv4 and the other on IPv6 ("4…" / "6…") can't be compared (phones often use IPv6
+  // on home Wi-Fi while the computer's browser uses IPv4): try it too, the 4-second fallback covers a wrong guess
+  const same = !!mine && !!m.ip && (mine === m.ip || mine[0] !== m.ip[0]);
+  if (!same) { console.info("InkBeam: the phone offered Wi-Fi, but it looks like a different network (" + mine + " / " + m.ip + ")"); return; }
   try {
     const t = +(sessionStorage.getItem("ib-sw") || 0);
-    if (Date.now() - t < 600000) return;
+    if (Date.now() - t < 120000) { console.info("InkBeam: Wi-Fi was tried less than 2 minutes ago"); return; }
     sessionStorage.setItem("ib-sw", String(Date.now()));
   } catch (e) { return; }
   tryDirect(m.u, r);
