@@ -49,6 +49,13 @@ body.sideHidden #side{visibility:hidden}
 .pane{flex:1;min-height:0;display:flex;flex-direction:column}
 .pane[hidden]{display:none}
 .tools{display:flex;gap:6px;padding:10px;flex-wrap:wrap}
+/* "Current note": the note open on the phone right now, one click away */
+#curNote{margin:0 10px 8px;display:flex;align-items:center;gap:8px;justify-content:flex-start;min-width:0}
+#curNote[hidden]{display:none}
+#curNote svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#curNote span{flex:none}
+#curNoteN{font-weight:400;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#curNoteN:not(:empty)::before{content:"· "}
 .tools input{flex:1;min-width:0}
 .list{flex:1;overflow:auto;padding:0 6px 14px}
 .row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;user-select:none}
@@ -170,6 +177,7 @@ dialog p{color:var(--muted);margin:0 0 6px}
       <button class="btn small" id="newNote">+ Note</button>
       <button class="btn ghost small" id="newFolder" title="New folder">+ Folder</button>
     </div>
+    <button id="curNote" class="btn small" hidden title="Open the note that's open on your phone now"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg><span>Current note</span><b id="curNoteN"></b></button>
     <div class="list" id="phoneList" role="tree" aria-label="Notes on your phone"></div>
   </section>
 

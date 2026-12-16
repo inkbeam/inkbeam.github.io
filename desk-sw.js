@@ -1,7 +1,7 @@
 // InkBeam Web (formerly Desk) works offline (lessons made on this computer): the page and its files are kept here. Each is fetched
 // fresh when the internet is there (so updates arrive at once) and taken from the copy when it isn't.
 // Only Desk's own files: every other page on inkbeam.app goes straight to the network as before.
-const CACHE = "inkbeam-desk-v3";
+const CACHE = "inkbeam-desk-v4";
 const FILES = ["web", "web.html", "desk", "desk.html", "desk.js", "relay.js", "favicon.svg", "desk.webmanifest",
   "fonts/inter-regular.woff", "fonts/inter-semibold.woff", "fonts/inter-bold.woff", "images/desk-192.png"];
 const PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";

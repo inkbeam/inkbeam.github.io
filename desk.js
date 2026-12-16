@@ -102,6 +102,7 @@
   function setConn(state, text) {
     const p = $("conn"); p.className = "pill " + (state || ""); $("connt").textContent = text;
     $("disconnect").hidden = !relay;
+    renderCurNote();   // "Current note" only while the phone is connected
   }
 
   async function lookUp(c) {
@@ -259,6 +260,7 @@
     $("reconnect").hidden = !(saved && parseX(saved.x));
   }
   function showPhone() { $("connectCard").hidden = true; $("phoneTools").hidden = false; renderPhoneList(); }
+
   // the side list: drag its edge to resize, ☰ hides or shows it (on a narrow window it slides over the page)
   const narrow = () => matchMedia("(max-width:760px)").matches;
   function showSide() { if (narrow()) document.body.classList.add("sideOpen"); else document.body.classList.remove("sideHidden"); }
@@ -283,8 +285,20 @@
     $("side").addEventListener("click", e => { if (narrow() && e.target.closest(".list .row:not(.fold)") && !e.target.closest(".more")) b.classList.remove("sideOpen"); });
   })();
 
+  /** The "Current note" button: shown while the phone has a note open (and it isn't the one open here already). */
+  function renderCurNote() {
+    const b = $("curNote");
+    const n = phone && phone.ok && phone.cur && phoneLs ? (phoneLs.notes || []).find(x => x.id === phone.cur) : null;
+    b.hidden = !n || $("phoneTools").hidden;
+    if (!n) return;
+    $("curNoteN").textContent = n.n || "";
+    const here = doc && doc.kind === "phone" && doc.id === n.id;
+    b.disabled = here; b.title = here ? "This is the note open on your phone" : "Open the note that's open on your phone now";
+    b.onclick = () => { if (n.lk) { toast("This note is locked on the phone. Remove its password there to edit it here."); return; } openPhoneNote(n.id); };
+  }
   function renderPhoneList() {
     const box = $("phoneList");
+    renderCurNote();
     if (!phoneLs || !phone || !phone.ok) return;
     const q = $("search").value.trim().toLowerCase();
     box.innerHTML = "";
@@ -571,6 +585,7 @@
   }
   function setDoc(d, view) {
     doc = d; sel.clear();
+    renderCurNote();
     $("hello").hidden = true; $("bar").hidden = false;
     $("title").textContent = d.name;
     whereText();
