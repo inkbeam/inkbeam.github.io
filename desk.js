@@ -553,7 +553,7 @@
     setReadOnly(d.kind === "phone" && !(phone && phone.ok));
     updateUndo();
     resize();
-    if (view) { d.view = view; setView(view); } else fitWidth();
+    if (view) { d.view = view; setView(view); } else fitAll();
     if (!LS.getItem("desk.seenMoveHint")) $("hint").hidden = false;
     renderDrafts();
   }
@@ -766,15 +766,24 @@
   const cv = $("cv"), stage = $("stage");
   let ctx = cv.getContext("2d"), exporting = false;   // (export draws the page into a picture with the same code)
   let W = 0, H = 0, dpr = 1, view = { s: 1, x: 0, y: 0 }, dirty = true;
+  // How the view was last set: "all" (Fit all), "width" (fit the width) or null (moved or zoomed by hand). When the
+  // window changes size (not full screen, a side panel, a smaller laptop window), a fitted view is fitted again and a
+  // hand-set one keeps the same spot in the middle, so the note never ends up half off the side.
+  let fitted = null;
   function resize() {
     dpr = devicePixelRatio || 1;
     const r = stage.getBoundingClientRect();
+    const oldW = W, oldH = H;
     W = r.width; H = r.height;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px";
     dirty = true;
+    if (!doc || !oldW || !oldH || (W === oldW && H === oldH) || !W || !H) return;
+    if (fitted === "all") fitAll();
+    else if (fitted === "width") fitWidth();
+    else { const f = fitted; setView({ s: view.s, x: view.x + (W - oldW) / 2, y: view.y + (H - oldH) / 2 }); fitted = f; }
   }
   new ResizeObserver(resize).observe(stage);
-  function setView(v) { view = { s: clamp(v.s, 0.05, 8), x: v.x, y: v.y }; if (doc) doc.view = view; $("zoomv").textContent = Math.round(view.s * 100) + "%"; dirty = true; placeEdit(); }
+  function setView(v) { fitted = null; view = { s: clamp(v.s, 0.05, 8), x: v.x, y: v.y }; if (doc) doc.view = view; $("zoomv").textContent = Math.round(view.s * 100) + "%"; dirty = true; placeEdit(); }
   function contentRect() {
     const d = doc;
     if (d.bg.pm) return { l: 0, t: 0, r: d.bg.pw, b: d.bg.pc * (d.bg.ph + 28) - 28 };
@@ -791,6 +800,24 @@
     const c = contentRect();
     const s = clamp((W - 60) / Math.max(200, c.r - c.l), 0.1, 2);
     setView({ s, x: (W - (c.r - c.l) * s) / 2 - c.l * s, y: 24 - Math.min(c.t, 0) * s });
+    fitted = "width";
+  }
+  /** Fit all: everything on the note (writing, text, pictures; an empty note: its first page or a blank area) fits in
+   *  the window, centred. The way back when you're lost on the page. */
+  function fitAll() {
+    if (!doc) return;
+    const d = doc;
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    const add = (a, bb, c, e) => { l = Math.min(l, a); t = Math.min(t, bb); r = Math.max(r, c); b = Math.max(b, e); };
+    for (const st of d.strokes) add(st.minx, st.miny, st.maxx, st.maxy);
+    for (const m of d.images.values()) add(m.x, m.y, m.x + m.w, m.y + m.h);
+    for (const x of d.texts.values()) add(x.x, x.y, x.x + x.w, x.y + x.h);
+    if (!isFinite(l)) { if (d.bg.pm) { l = 0; t = 0; r = d.bg.pw; b = d.bg.ph; } else { l = 0; t = 0; r = 800; b = 600; } }
+    else if (d.bg.pm) { l = Math.min(l, 0); r = Math.max(r, d.bg.pw); }   // pages: the whole paper width
+    const cw = Math.max(120, r - l), ch = Math.max(120, b - t), pad = 28;
+    const s = clamp(Math.min((W - 2 * pad) / cw, (H - 2 * pad) / ch), 0.05, 2);
+    setView({ s, x: (W - cw * s) / 2 - l * s, y: (H - ch * s) / 2 - t * s });
+    fitted = "all";
   }
   function zoomAt(f, cx, cy) {
     const s = clamp(view.s * f, 0.05, 8); const k = s / view.s;
@@ -1214,6 +1241,7 @@
   $("zoomIn").onclick = () => zoomAt(1.25, W / 2, H / 2);
   $("zoomOut").onclick = () => zoomAt(0.8, W / 2, H / 2);
   $("zoomFit").onclick = fitWidth;
+  $("fitAll").onclick = fitAll;
 
   // ---- typing: a text box editor over the page
   const ed = $("edit");
@@ -1349,7 +1377,7 @@
     else if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); undoRedo(false); }
     else if (mod && (e.key === "=" || e.key === "+")) { e.preventDefault(); zoomAt(1.25, W / 2, H / 2); }
     else if (mod && e.key === "-") { e.preventDefault(); zoomAt(0.8, W / 2, H / 2); }
-    else if (mod && e.key === "0") { e.preventDefault(); fitWidth(); }
+    else if (mod && e.key === "0") { e.preventDefault(); fitAll(); }
     else if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); sel.clear(); doc.texts.forEach(t => sel.add({ kind: "t", id: t.id })); doc.images.forEach(m => sel.add({ kind: "i", id: m.id })); styleBar(); dirty = true; }
     else if (mod && ["b", "i", "u"].includes(e.key.toLowerCase()) && selTexts().length) { e.preventDefault(); $("f" + e.key.toLowerCase()).click(); }
     else if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); if (!doc.ro) duplicateSel(); }
