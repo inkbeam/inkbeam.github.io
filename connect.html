@@ -218,6 +218,18 @@ document.getElementById("f").addEventListener("submit", e => { e.preventDefault(
 const params = new URLSearchParams((location.hash || location.search).replace(/^[#?]/, ""));
 const pre = params.get("c");
 if (pre) { inp.value = pre; inp.dispatchEvent(new Event("input")); go(pre); }
+// a screen that was on Wi-Fi, whose phone left the Wi-Fi: carry on over the internet with the computer's "allowed" token
+{
+  const fx = parseX(params.get("x") || "");
+  if (fx && !pre) {
+    const d = params.get("d") || "";
+    if (/^[0-9a-f]{32}$/.test(d)) cookieStore(fx.room).set("ibd", d, params.get("r") === "1");
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+    try { localStorage.setItem("inkbeam-relay", JSON.stringify({ x: fx.raw })); } catch (e) {}
+    why("your phone left the Wi-Fi");
+    setTimeout(() => startRelay(fx, false), 0);
+  }
+}
 
 // ---- scan to connect: a one-time session. InkBeam 1.1.8 and later put the phone's details on the relay
 // (/session/<id>, read once); older versions put them in Firebase Realtime Database (REST + live stream, no SDK).
@@ -411,7 +423,7 @@ function slowNote() {
 }
 const rvf = document.getElementById("rvf"), rvmsg = document.getElementById("rvmsg"), badge = document.getElementById("rvbadge");
 // why this computer went over the internet instead of Wi-Fi: shown while connecting, kept in the console and on the badge's tooltip
-let whyText = "";
+var whyText = "";   // var: why() can run before this line (the page reloading itself)
 function why(t) { whyText = t; try { console.info("InkBeam: over the internet because " + t); localStorage.setItem("ib-why", t); } catch (e) {} }
 function relayMsg(title, text, button, act) {
   if (whyText && /internet/i.test(title || "")) text = (text ? text + " " : "") + "(Not Wi-Fi: " + whyText + ".)";
