@@ -203,7 +203,7 @@
     switch (m.op) {
       case "wait": setConn("wait", "Tap Allow on your phone"); $("cmsg").textContent = "Tap Allow on your phone."; break;
       case "ok":
-        phone.ok = true; phone.pro = !!m.pro; phone.cur = m.cur || ""; setLeft(m.left);
+        phone.ok = true; phone.pro = !!m.pro; phone.cur = m.cur || ""; phone.ln = typeof m.ln === "number" ? m.ln : -1; setLeft(m.left); linesNote();
         if (m.asp > 0.3 && m.asp < 4) { phone.asp = m.asp; LS.setItem("desk.asp", m.asp); }
         if (m.d) setToken(phone.room, m.d, m.r === 1);
         setConn("on", "Phone connected");
@@ -221,12 +221,16 @@
         break;
       }
       case "left": setLeft(m.s); break;
+      case "look": if (phone) { phone.ln = m.ln; linesNote(); } break;
       case "ls": phoneLs = m; phone.cur = m.cur || ""; renderPhoneList(); break;
       case "cur":
         phone.cur = m.id || ""; renderPhoneList();
         if (doc && doc.kind === "phone") { doc.live = doc.id === phone.cur; whereText(); }
         break;
       case "doc": gotDoc(m); break;
+      case "vp":   // what the phone shows of its open note (Phone view outline)
+        if (typeof m.x === "number" && typeof m.w === "number") { phoneVp = { id: phone ? phone.cur : "", x: m.x, y: m.y, w: m.w, h: m.h }; if (pbox.on) dirty = true; }
+        break;
       case "gone": if (doc && doc.kind === "phone" && doc.id === m.id) { closeDoc(); toast("That note was moved to Trash on the phone."); } break;
       case "upd": { const u = uploads.get(m.u); if (u) { uploads.delete(m.u); m.err ? u.reject(new Error(m.err)) : u.resolve(m); } break; }
       case "ack": case "made": case "tpld": { const p = pending.get(m.q); if (p) { pending.delete(m.q); p.resolve(m); } break; }
@@ -882,8 +886,53 @@
     ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y);
     drawItems(vw);
     drawStart();
+    drawPhoneBox();
     drawSelection();
   }
+  // ---- Phone view: an outline of what the phone shows, when this is the note open on the phone
+  let phoneVp = null;
+  const PB_COLORS = ["#9c27b0", "#2196f3", "#4caf50", "#ff9800", "#f44336", "#e91e63", "#00bcd4", "#212121"];
+  const pbox = (() => { try { return Object.assign({ on: true, color: "#9c27b0", op: 80 }, JSON.parse(LS.getItem("desk.pbox") || "{}")); } catch (_) { return { on: true, color: "#9c27b0", op: 80 }; } })();
+  function savePbox() { LS.setItem("desk.pbox", JSON.stringify(pbox)); }
+  function drawPhoneBox() {
+    if (!pbox.on || exporting || !phoneVp || !doc || doc.kind !== "phone" || !phone || doc.id !== phone.cur || phoneVp.id !== phone.cur) return;
+    const v = phoneVp;
+    ctx.save();
+    ctx.globalAlpha = pbox.op / 100;
+    ctx.fillStyle = pbox.color; ctx.globalAlpha = pbox.op / 100 * 0.08; ctx.fillRect(v.x, v.y, v.w, v.h);
+    ctx.globalAlpha = pbox.op / 100;
+    ctx.strokeStyle = pbox.color; ctx.lineWidth = 3 / view.s; ctx.strokeRect(v.x, v.y, v.w, v.h);
+    const fs = 12 / view.s, label = "Your phone";
+    ctx.font = "600 " + fs + "px system-ui, sans-serif";
+    const tw = ctx.measureText(label).width, pad = 5 / view.s;
+    ctx.fillRect(v.x, v.y - fs - pad * 2, tw + pad * 2, fs + pad * 2);
+    ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.textBaseline = "top";
+    ctx.fillText(label, v.x + pad, v.y - fs - pad);
+    ctx.restore();
+  }
+  function pboxUi() {
+    $("pbox").setAttribute("aria-pressed", String(pbox.on));
+    $("pboxMenu").style.color = pbox.on ? pbox.color : "";
+    const box = $("pboxColors"); box.innerHTML = "";
+    for (const c of PB_COLORS) {
+      const b = document.createElement("button"); b.style.background = c; b.title = c; b.setAttribute("aria-pressed", String(c === pbox.color));
+      b.onclick = () => { pbox.color = c; pbox.on = true; savePbox(); pboxUi(); dirty = true; };
+      box.appendChild(b);
+    }
+    $("pboxOp").value = pbox.op; $("pboxOpV").textContent = pbox.op + "%";
+  }
+  $("pbox").onclick = () => { pbox.on = !pbox.on; savePbox(); pboxUi(); dirty = true; };
+  $("pboxMenu").onclick = e => {
+    e.stopPropagation();
+    const p = $("pboxPop");
+    if (!p.hidden) { p.hidden = true; return; }
+    pboxUi(); p.hidden = false;
+    const r = $("pboxMenu").getBoundingClientRect();
+    p.style.top = (r.bottom + 6) + "px"; p.style.left = Math.max(8, Math.min(r.right - 230, innerWidth - 240)) + "px";
+  };
+  $("pboxOp").oninput = () => { pbox.op = +$("pboxOp").value; pbox.on = true; savePbox(); $("pboxOpV").textContent = pbox.op + "%"; $("pbox").setAttribute("aria-pressed", "true"); dirty = true; };
+  document.addEventListener("pointerdown", e => { const p = $("pboxPop"); if (!p.hidden && !p.contains(e.target) && !e.target.closest("#pboxMenu")) p.hidden = true; });
+  pboxUi();
   function pattern(vw) {
     const bg = doc.bg; if (!bg.type) return;
     let step = bg.sp; while (step * view.s < 6) step *= 2;
@@ -1850,7 +1899,14 @@
     if (doc.kind === "draft") saveDraftSoon(doc);
     pageUi();
   }
+  // "Page lines are turned off on the big screen": only for a phone note with a line style picked, while the
+  // big screen is connected with its Page lines off
+  function linesNote() {
+    const el = $("linesOff"); if (!el) return;
+    el.hidden = !(phone && phone.ok && phone.ln === 0 && doc && doc.kind === "phone" && doc.bg && doc.bg.type);
+  }
   function pageUi() {
+    linesNote();
     if (!doc) return;
     const bg = doc.bg;
     $("paperSw").querySelectorAll(".swatch").forEach(x => x.setAttribute("aria-pressed", x.dataset.c === bg.paper));
