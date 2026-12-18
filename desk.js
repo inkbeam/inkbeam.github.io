@@ -1287,6 +1287,19 @@
         const y = o.y + (Array.isArray(o.ly) && o.ly[i] != null ? o.ly[i] : o.asc + i * o.lh);
         const hl = headOf(i);
         if (hl) ctx.font = fontFor(Object.assign({}, o, { b: true, s: o.s * (HEAD[hl] || 1) }));
+        // font backgrounds (span kind 7, s[3] = colour): solid behind the words, like the phone
+        if (Array.isArray(o.sp) && Array.isArray(o.ls)) {
+          const at = o.ls[i] | 0, end = at + line.length, sz = hl ? o.s * (HEAD[hl] || 1) : o.s;
+          for (const s of o.sp) if (s[2] === 7 && s[1] > at && s[0] < end) {
+            const a = Math.max(s[0], at) - at, b = Math.min(s[1], end) - at;
+            const x0 = x + ctx.measureText(line.slice(0, a).replace(/\uFFFC/g, "")).width;
+            const w = ctx.measureText(line.slice(a, b).replace(/\uFFFC/g, "")).width;
+            const keep = ctx.fillStyle;
+            ctx.fillStyle = "#" + ((s[3] >>> 0) & 0xFFFFFF).toString(16).padStart(6, "0");
+            ctx.fillRect(x0, y - sz * 0.93, w, sz * 1.17);
+            ctx.fillStyle = keep;
+          }
+        }
         ctx.fillText(line.replace(/\uFFFC/g, ""), x, y);
         if (hl) ctx.font = fontFor(o);
         if (o.u && lw) { ctx.beginPath(); ctx.moveTo(x, y + o.s * 0.11); ctx.lineTo(x + lw, y + o.s * 0.11); ctx.stroke(); }
