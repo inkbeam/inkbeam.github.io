@@ -613,14 +613,14 @@
   function phoneText(o) {
     return layoutText({ id: o.id, t: o.t || "", x: +o.x, y: +o.y, s: +o.s || 22, c: o.c || "#202124", o: o.o == null ? 255 : o.o, z: o.z == null ? o.id : o.z,
       r: +o.r || 0, b: !!o.b, i: !!o.i, u: !!o.u, k: !!o.k, fn: o.fn | 0, al: o.al | 0, bw: 0, pv: !!o.pv, mx: o.mx, ln: o.ln,
-      w: +o.w || 0, h: +o.h || 0, lh: +o.lh || 0, asc: +o.asc || 0, phoneSize: !!(o.w && o.lh), sp: o.sp, ls: o.ls });
+      w: +o.w || 0, h: +o.h || 0, lh: +o.lh || 0, asc: +o.asc || 0, phoneSize: !!(o.w && o.lh), sp: o.sp, ls: o.ls, ly: o.ly });
   }
   // what a text box sends the phone ("s" of a "tx" change)
   const textState = t => ({ t: t.t, x: t.x, y: t.y, s: t.s, c: t.c, o: t.o, b: t.b, i: t.i, u: t.u, k: t.k, fn: t.fn, al: t.al, bw: t.bw || 0, pv: !!t.pv });
   function applyTextState(t, s) {
     const changedText = s.t != null && s.t !== t.t;
     Object.assign(t, s);
-    if (changedText || s.bw != null || s.s != null || s.b != null || s.i != null || s.fn != null) { t.ln = null; t.sp = null; t.phoneSize = false; }
+    if (changedText || s.bw != null || s.s != null || s.b != null || s.i != null || s.fn != null) { t.ln = null; t.sp = null; t.ly = null; t.phoneSize = false; }
     layoutText(t);
   }
 
@@ -1272,10 +1272,23 @@
         else if (p[0] === "p") { ctx.lineWidth = p[1]; ctx.beginPath(); ctx.moveTo(o.x + p[2], o.y + p[3]); for (let k = 4; k + 1 < p.length; k += 2) ctx.lineTo(o.x + p[k], o.y + p[k + 1]); ctx.stroke(); }
       }
     } else {
+      // typed notes from the phone: each line's baseline (headings and pictures make lines different heights),
+      // headings bigger and bold, and a picture's place-holder character (U+FFFC) not drawn (the picture is)
+      const HEAD = [1, 1.7, 1.4, 1.18];
+      const headOf = i => {
+        if (!Array.isArray(o.sp) || !Array.isArray(o.ls)) return 0;
+        const at = o.ls[i] | 0;
+        for (const s of o.sp) if (s[2] === 6 && at >= s[0] && at < s[1]) return s[3] | 0;
+        return 0;
+      };
       o.lines.forEach((line, i) => {
         const lw = o.lw[i];
-        const x = o.x + (o.al === 1 ? (o.w - lw) / 2 : o.al === 2 ? o.w - lw : 0), y = o.y + o.asc + i * o.lh;
-        ctx.fillText(line, x, y);
+        const x = o.x + (o.al === 1 ? (o.w - lw) / 2 : o.al === 2 ? o.w - lw : 0);
+        const y = o.y + (Array.isArray(o.ly) && o.ly[i] != null ? o.ly[i] : o.asc + i * o.lh);
+        const hl = headOf(i);
+        if (hl) ctx.font = fontFor(Object.assign({}, o, { b: true, s: o.s * (HEAD[hl] || 1) }));
+        ctx.fillText(line.replace(/\uFFFC/g, ""), x, y);
+        if (hl) ctx.font = fontFor(o);
         if (o.u && lw) { ctx.beginPath(); ctx.moveTo(x, y + o.s * 0.11); ctx.lineTo(x + lw, y + o.s * 0.11); ctx.stroke(); }
         if (o.k && lw) { ctx.beginPath(); ctx.moveTo(x, y - o.s * 0.3); ctx.lineTo(x + lw, y - o.s * 0.3); ctx.stroke(); }
       });
