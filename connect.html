@@ -28,7 +28,12 @@ button{background:#2196f3}
 /* over the internet (cloud relay): the monitor page fills the window */
 #rv{position:fixed;inset:0;z-index:50;background:#0e1a2b}
 #rv iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
-#rvmsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#0e1a2b;color:#e8eef6}
+/* a YouTube video from the phone's browser (InkBeam Pro), played here over the monitor page (its sandboxed frame can't) */
+#ytbox{position:absolute;inset:0;z-index:2;background:#000;display:none}
+#ytbox .ytholder,#ytbox .ytholder iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#ytbox .ytsound{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);z-index:2;font:600 max(16px,2.4vh) system-ui,sans-serif;padding:1.4vh 2.8vh;border:0;border-radius:4vh;background:#fff;color:#111;cursor:pointer;box-shadow:0 1vh 3vh rgba(0,0,0,.45)}
+#ytmsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;display:none;pointer-events:none;max-width:80vw;color:#e8eaed;font:max(16px,2.6vh) system-ui,sans-serif;text-align:center;background:rgba(0,0,0,.65);padding:2vh 3vh;border-radius:2vh}
+#rvmsg{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#0e1a2b;color:#e8eef6}
 #rvt{font-size:1.6rem}#rvm b{color:#e8eef6}#rvmsg a{color:#64b5f6;white-space:nowrap}#rvmsg span{color:#8fa6c2;max-width:520px;line-height:1.45}
 #rvbadge{position:absolute;right:54px;bottom:16px;z-index:3;font:600 13px system-ui,sans-serif;color:#fff;background:rgba(21,37,58,.85);border:1px solid #2a3f5c;
   border-radius:999px;padding:6px 12px;cursor:pointer;opacity:.55;transition:opacity .2s}
@@ -84,6 +89,7 @@ button{background:#2196f3}
 <p id="note" class="muted" style="margin-top:24px">Connects straight to your phone on the same Wi-Fi, or over the internet (end-to-end encrypted) when it can't. Your phone asks before showing anything. <a href="privacy.html">Privacy</a></p>
 <div id="rv" hidden>
   <iframe id="rvf" title="InkBeam monitor" allow="fullscreen; screen-wake-lock"></iframe>
+  <div id="ytbox" aria-label="Video"><div id="ytmsg"></div></div>
   <div id="rvbadge" hidden role="button" tabindex="0"></div>
   <div id="rvmsg"><b id="rvt"></b><span id="rvm"></span><button id="rvb" type="button" hidden></button></div>
 </div>
@@ -433,6 +439,7 @@ function why(t) { whyText = t; try { console.info("InkBeam: over the internet be
 function relayMsg(title, text, button, act) {
   if (whyText && /internet/i.test(title || "")) text = (text ? text + " " : "") + "(Not Wi-Fi: " + whyText + ".)";
   rvmsg.style.display = "flex";
+  ytShow(null);   // the connection dropped or ended: no video left playing behind the message
   document.getElementById("rvt").textContent = title;
   document.getElementById("rvm").textContent = text || "";
   const b = document.getElementById("rvb");
@@ -624,8 +631,92 @@ function openBridge(store) {
       } catch (e) {}
     } else if (m.op === "reload") window.IB_RELAY.reload();
     else if (m.op === "stuck") joinRecover("the board page was down for 20 s");
+    else if (m.op === "yt" && !JOIN) ytShow(m.m);
   };
   return ch;
+}
+// the phone's browser playing a YouTube video on this big screen (op "yt" from the monitor page; null: stop)
+let ytPlayer = null;
+function ytShow(m) {
+  const box = document.getElementById("ytbox");
+  if (!m) { if (ytPlayer) ytPlayer.stop(); box.style.display = "none"; return; }
+  if (!ytPlayer) ytPlayer = ibYoutube(box, t => { const e = document.getElementById("ytmsg"); e.textContent = t; e.style.display = t ? "block" : "none"; });
+  box.style.display = "block";
+  ytPlayer.set(m);
+}
+// YouTube on the big screen (the phone's browser, Pro): plays the video open on the phone, following its play, pause and
+// place. The phone's copy is muted, so the sound comes from here. If this browser won't play sound before a click, the
+// video plays muted with a "Click for sound" button. (The same code is in the app's viewer.html and connect.html.)
+function ibYoutube(box, say) {
+  let player = null, id = '', want = null, api = null, gen = 0, soundT = 0;
+  const holder = document.createElement('div'); holder.className = 'ytholder';
+  const sound = document.createElement('button'); sound.type = 'button'; sound.className = 'ytsound'; sound.textContent = '🔊 Click for sound';
+  sound.style.display = 'none';
+  sound.onclick = () => { try { player.unMute(); player.setVolume(100); } catch (e) {} sound.style.display = 'none'; };
+  box.appendChild(holder); box.appendChild(sound);
+  function load() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (api) return api;
+    api = new Promise((res, rej) => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { try { if (prev) prev(); } catch (e) {} res(); };
+      const sc = document.createElement('script');
+      sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true;
+      sc.onerror = () => { api = null; rej(new Error('offline')); };
+      document.head.appendChild(sc);
+      setTimeout(() => { if (!(window.YT && window.YT.Player)) { api = null; rej(new Error('timeout')); } }, 15000);
+    });
+    return api;
+  }
+  // where the phone's video is now: where it was when the message came, plus the time since if it's playing
+  const at = () => want ? want.at + (want.play ? (performance.now() - want.got) / 1000 : 0) : 0;
+  function apply() {
+    if (!player || !want || typeof player.getPlayerState !== 'function') return;
+    const st = player.getPlayerState(), t = at();
+    if (Math.abs((player.getCurrentTime() || 0) - t) > 2) player.seekTo(t, true);
+    if (want.play && st !== 1 && st !== 3) { player.playVideo(); checkSound(); }
+    else if (!want.play && (st === 1 || st === 3)) player.pauseVideo();
+  }
+  function checkSound() {
+    clearTimeout(soundT);
+    soundT = setTimeout(() => {
+      if (!player || !want || !want.play || typeof player.getPlayerState !== 'function') return;
+      const st = player.getPlayerState();
+      if (st !== 1 && st !== 3) { player.mute(); player.playVideo(); sound.style.display = ''; }
+    }, 2000);
+  }
+  function stop() {
+    gen++; clearTimeout(soundT); id = ''; want = null;
+    if (player) { try { player.destroy(); } catch (e) {} player = null; }
+    holder.innerHTML = ''; sound.style.display = 'none'; say('');
+  }
+  function set(m) {
+    if (!m || !/^[A-Za-z0-9_-]{11}$/.test(m.yt || '')) { stop(); return; }
+    const w = { at: Math.max(0, +m.at || 0), play: !!m.play, got: performance.now() };
+    if (m.yt === id) { want = w; apply(); return; }
+    stop();
+    want = w; id = m.yt;
+    const g = gen;
+    say('Loading the video…');
+    load().then(() => {
+      if (g !== gen) return;
+      const el = document.createElement('div'); holder.appendChild(el);
+      player = new YT.Player(el, {
+        width: '100%', height: '100%', videoId: id,
+        playerVars: { autoplay: want.play ? 1 : 0, start: Math.floor(at()), playsinline: 1, rel: 0 },
+        events: {
+          onReady: () => { if (g === gen) { say(''); apply(); if (want && want.play) checkSound(); } },
+          onStateChange: e => { if (g === gen && (e.data === 1 || e.data === 3)) say(''); },
+          onError: e => {
+            if (g !== gen) return;
+            const c = e && e.data;
+            say(c === 101 || c === 150 ? "This video's owner doesn't let it play outside YouTube." : "This video can't play on the big screen.");
+          },
+        },
+      });
+    }, () => { if (g === gen) say("This screen can't reach YouTube, so the video can't play here."); });
+  }
+  return { set, stop, active: () => !!id };
 }
 let loading = false;
 function loadPage() {
@@ -639,6 +730,7 @@ function loadPage() {
     rvf.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock");
     // every load of the frame (also if the page reloads itself) gets a fresh channel
     rvf.onload = () => {
+      ytShow(null);   // the monitor page (re)loaded: it sends the video again if there is one
       const ch = openBridge(store);
       if (bridge) try { bridge.close(); } catch (e) {}
       bridge = ch.port1;
